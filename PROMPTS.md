@@ -48,7 +48,7 @@ Implement the Phase 1 plan. Requirements: all models per ARCHITECTURE.md section
 
 **2a. Plan**
 ```
-Read @AGENTS.md and @docs/ARCHITECTURE.md section 5. Phase 2 only: the five pure engines in backend/app/engines (pricing, subscription, drops, reviews, fitfuel). For EACH rule in section 5, write the test case list first (inputs → expected outputs, including every boundary case I listed) as a table. Define the input/output dataclasses. Engines must not import FastAPI, SQLAlchemy, or ai/. Do not write implementation code yet. Show me the test tables and ask about anything ambiguous.
+Read @AGENTS.md and @docs/ARCHITECTURE.md section 5. Phase 2 only: the six pure engines in backend/app/engines (pricing, subscription, drops, reviews, fitfuel, rank). For EACH rule in section 5, write the test case list first (inputs → expected outputs, including every boundary case I listed) as a table. Define the input/output dataclasses. Engines must not import FastAPI, SQLAlchemy, or ai/. Do not write implementation code yet. Show me the test tables and ask about anything ambiguous.
 ```
 
 **2b. Tests first**

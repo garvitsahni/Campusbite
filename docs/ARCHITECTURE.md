@@ -23,7 +23,7 @@ campusbite/
       schemas/     (Pydantic request/response)
       routers/     (auth, campuses, providers, meals, subscriptions, drops, reviews, fitfuel, ai, ops)
       services/
-      engines/     pricing.py  subscription.py  drops.py  reviews.py  fitfuel.py
+      engines/     pricing.py  subscription.py  drops.py  reviews.py  fitfuel.py  rank.py
       ai/          client.py  summarize.py  explain.py  nl_search.py  fallbacks.py
     tests/
   frontend/
@@ -48,9 +48,10 @@ campusbite/
 - **Order**(id, student_id, source [subscription|drop|single], status, placed_at, delivered_at?) and **OrderItem**(order_id, meal_id, qty, price_paise)
 - **Review**(id, student_id, order_item_id, meal_id, taste, portion, value, text?, status [published|held_for_safety|rejected], created_at)
 - **ReviewReport**(id, review_id, reason, created_at) — moderation/safety channel
+- **Session**(id, student_id, token_hash, expires_at, created_at) — prototype auth token issued by `/auth/verify-email`; only a SHA-256 hash of the token is stored, never the token itself
 - **ConfigSnapshot** not needed; thresholds live in config.py
 
-Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), DropParticipant(drop_id).
+Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), DropParticipant(drop_id), Session(token_hash).
 
 ## 4. API contract (JSON, prefix /api)
 | Method | Path | Purpose |
@@ -92,10 +93,13 @@ Errors: `{ "error": { "code": "REVIEW_NOT_ELIGIBLE", "message": "..." } }` with 
 - Credits go to `wallet_credit_paise`; credits can be used on a later subscription or drop; no cash refunds in prototype
 - Pause: max `MAX_PAUSE_DAYS_PER_MONTH` (default 7). Paused days' meals → status `paused`, credited same as an on-time skip. Reject a pause beyond the limit with `PAUSE_LIMIT_EXCEEDED`
 - Cannot skip a meal already delivered or in the past
+- Time handling: every datetime is stored as naive **UTC** (`TIMESTAMP`, Postgres-compatible). `meal_datetime` is derived from the meal's `date` plus `SLOT_TIMES` interpreted in `CAMPUS_TIMEZONE` (default `Asia/Kolkata`), then converted to UTC before any comparison. A skip **exactly at the cutoff** (`skipped_at == meal_datetime − SKIP_CUTOFF_HOURS`) counts as on time and earns credit.
+- The pause limit is **cumulative per calendar month**: reject when `paused days already granted in that month + days requested > MAX_PAUSE_DAYS_PER_MONTH`.
 
 Test cases to include: exact rounding, discount at both plans, skip exactly at cutoff (credit), 1 minute after cutoff (no credit), pause limit boundary (7 ok, 8 rejected), skip of past meal rejected.
 
 ### 5.2 Review eligibility & aggregation (`engines/reviews.py`)
+- Orders are minted for every reviewable delivery, so eligibility has exactly one code path: a `MealInstance` transitioning to `delivered` creates `Order(source='subscription', status='delivered', delivered_at=<meal datetime>)` with one `OrderItem`; a drop join creates `Order(source='drop', status='placed')` with one `OrderItem` per selected meal, and `delivered_at` is stamped when the drop reaches `collected`.
 - Eligible iff the student has an `OrderItem` for that meal, with order `delivered_at` within `REVIEW_WINDOW_HOURS` (default 72) of now, and no existing review for that `order_item_id`
 - Safety flag: case-insensitive keyword match on text against `SAFETY_KEYWORDS` (config: e.g. "food poisoning", "vomit", "stomach", "insect", "worm", "cockroach", "hair in", "expired", "fungus", "mould", "mold"). Flagged → status `held_for_safety` + ReviewReport row, never published automatically, never counted in ratings
 - Aggregate score per provider: Bayesian average = `(C×m + Σratings) / (C + n)` where `m` = campus mean overall rating, `C = BAYES_PRIOR_COUNT` (default 5). Overall rating per review = mean(taste, portion, value)
@@ -116,7 +120,7 @@ Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rej
 - Meals with `nutrition_source = estimate` are included but flagged `estimated: true`; a toggle "Exclude estimates" is supported
 - Never show protein_per_rupee for meals with null protein
 
-### 5.5 Recommendation ranking (`engines/fitfuel.py` or `engines/rank.py`)
+### 5.5 Recommendation ranking (`engines/rank.py`)
 - Deterministic score for "Recommended for you": `0.4×value_score + 0.3×rating_score + 0.2×protein_score + 0.1×budget_fit`, each normalised 0–1 within the campus candidate set, weights in config
 - The AI layer may only EXPLAIN the top result from these numbers; it cannot change the ranking
 
@@ -128,6 +132,7 @@ Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rej
 
 ## 7. Security & privacy (prototype level)
 - No real PII beyond seeded fake data; consent text on onboarding; CORS restricted to the frontend origin; input validation via Pydantic; no raw SQL string building
+- Student tokens are opaque random strings (`secrets.token_urlsafe(32)`) sent as `Authorization: Bearer`, stored only as a SHA-256 hash in `Session` with `SESSION_TTL_HOURS` expiry. Prototype-grade: no refresh, no rotation, no revocation list.
 
 ## 8. Testing
 - `pytest` unit tests for every engine; API tests for each router happy path + the key rejection (eligibility, pause limit, drop closed); seed integrity test; ops metrics equals SQL aggregate test
