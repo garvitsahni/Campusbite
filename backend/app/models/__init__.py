@@ -152,6 +152,24 @@ class MealInstance(Base):
     )
 
 
+class PauseGrant(Base):
+    """Each granted pause, so the monthly pause limit can be counted cumulatively."""
+
+    __tablename__ = "pause_grants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subscription_id: Mapped[int] = mapped_column(
+        ForeignKey("subscriptions.id"), index=True
+    )
+    start_date: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(Integer)
+    granted_at: Mapped[datetime] = mapped_column(DateTime)
+
+    __table_args__ = (
+        CheckConstraint("days > 0", name="ck_pause_grant_days"),
+    )
+
+
 class PickupPoint(Base):
     __tablename__ = "pickup_points"
 
@@ -208,6 +226,9 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(12))
     placed_at: Mapped[datetime] = mapped_column(DateTime)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    group_drop_id: Mapped[int | None] = mapped_column(
+        ForeignKey("group_drops.id"), nullable=True, index=True
+    )
 
     __table_args__ = (Index("ix_orders_placed_at", "placed_at"),)
 

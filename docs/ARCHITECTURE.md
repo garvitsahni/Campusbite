@@ -41,11 +41,12 @@ campusbite/
 - **Subscription**(id, student_id, plan_id, start_date, status [active|paused|ended], wallet_credit_paise)
 - **SubscriptionItem**(id, subscription_id, meal_id, weekday 0-6)
 - **MealInstance**(id, subscription_item_id, date, status [scheduled|skipped|paused|delivered|missed], skipped_at?, credit_paise)
+- **PauseGrant**(id, subscription_id, start_date, days, granted_at) — every granted pause, so the cumulative monthly pause limit is counted exactly
 - **PickupPoint**(id, campus_id, name)
 - **GroupDrop**(id, provider_id, pickup_point_id, window_start, window_end, cutoff_at, status [open|locked|ready|collected])
 - **DropParticipant**(id, drop_id, student_id, joined_at)
 - **DropItem**(id, participant_id, meal_id, qty)
-- **Order**(id, student_id, source [subscription|drop|single], status, placed_at, delivered_at?) and **OrderItem**(order_id, meal_id, qty, price_paise)
+- **Order**(id, student_id, source [subscription|drop|single], status, placed_at, delivered_at?, group_drop_id?) and **OrderItem**(order_id, meal_id, qty, price_paise — unit price)
 - **Review**(id, student_id, order_item_id, meal_id, taste, portion, value, text?, status [published|held_for_safety|rejected], created_at)
 - **ReviewReport**(id, review_id, reason, created_at) — moderation/safety channel
 - **Session**(id, student_id, token_hash, expires_at, created_at) — prototype auth token issued by `/auth/verify-email`; only a SHA-256 hash of the token is stored, never the token itself

@@ -246,8 +246,8 @@ def seed(session: Session, now: datetime | None = None) -> None:
         veg = [m for m in options if m.diet == "veg"]
         return (exact or veg or options)[0]
 
-    def add_order(student: Student, source: str, placed: datetime, delivered: datetime | None, items: list[tuple[Meal, int, int]]) -> Order:
-        order = Order(student_id=student.id, source=source, status="delivered" if delivered else "placed", placed_at=placed, delivered_at=delivered)
+    def add_order(student: Student, source: str, placed: datetime, delivered: datetime | None, items: list[tuple[Meal, int, int]], group_drop_id: int | None = None) -> Order:
+        order = Order(student_id=student.id, source=source, status="delivered" if delivered else "placed", placed_at=placed, delivered_at=delivered, group_drop_id=group_drop_id)
         session.add(order)
         session.flush()
         for meal, qty, price in items:
@@ -479,8 +479,8 @@ def seed(session: Session, now: datetime | None = None) -> None:
     parts = session.scalars(select(DropParticipant).where(DropParticipant.drop_id == drop_d.id)).all()
     for part in parts:
         items = session.scalars(select(DropItem).where(DropItem.participant_id == part.id)).all()
-        order_items = [(session.get(Meal, it.meal_id), it.qty, session.get(Meal, it.meal_id).price_paise * it.qty) for it in items]
-        add_order(session.get(Student, part.student_id), "drop", part.joined_at, collected_end, order_items)  # type: ignore[arg-type]
+        order_items = [(session.get(Meal, it.meal_id), it.qty, session.get(Meal, it.meal_id).price_paise) for it in items]
+        add_order(session.get(Student, part.student_id), "drop", part.joined_at, collected_end, order_items, group_drop_id=drop_d.id)  # type: ignore[arg-type]
 
     session.commit()
 
