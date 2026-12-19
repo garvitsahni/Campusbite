@@ -1,0 +1,648 @@
+/**
+ * Typed CampusBite API client, written by hand from docs/ARCHITECTURE.md §4.
+ *
+ * - Every endpoint in the contract has a function here (AI + ops included).
+ * - Money stays in integer paise; format only in the UI (lib/format.ts).
+ * - The session token is an opaque bearer token stored in localStorage and
+ *   sent as `Authorization: Bearer <token>`.
+ * - Errors from the backend use the envelope { error: { code, message } } and
+ *   are thrown as ApiError.
+ */
+
+export const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ?? "/api"
+).replace(/\/+$/, "");
+
+const TOKEN_KEY = "cb_token";
+
+// --- domain types -----------------------------------------------------------
+
+export type Diet = "veg" | "egg" | "nonveg";
+export type MealSlot = "breakfast" | "lunch" | "snack" | "dinner";
+export type DropStatus = "open" | "locked" | "ready" | "collected";
+export type MealInstanceStatus =
+  | "scheduled"
+  | "skipped"
+  | "paused"
+  | "delivered"
+  | "missed";
+export type ReviewStatus = "published" | "held_for_safety" | "rejected";
+export type AiMode = "ai_assisted" | "rule_based";
+
+export interface Campus {
+  id: number;
+  name: string;
+  email_domain: string;
+  city: string;
+}
+
+export interface Student {
+  id: number;
+  campus_id: number;
+  name: string;
+  email: string;
+  diet: Diet;
+  monthly_budget_paise: number;
+  protein_goal_g: number | null;
+  verified_at: string;
+}
+
+export interface VerifyEmailRequest {
+  campus_id: number;
+  email: string;
+}
+
+export interface VerifyEmailResponse {
+  verified: boolean;
+  email: string;
+  campus_id: number;
+  needs_profile: boolean;
+  student_id: number | null;
+  token: string | null;
+  student: Student | null;
+  simulated: boolean;
+}
+
+export interface StudentCreateRequest {
+  campus_id: number;
+  name: string;
+  email: string;
+  diet: Diet;
+  monthly_budget_paise: number;
+  protein_goal_g?: number | null;
+}
+
+export interface StudentCreatedResponse {
+  student: Student;
+  token: string;
+  simulated: boolean;
+}
+
+export interface Rating {
+  display: string;
+  score: number | null;
+  review_count: number;
+  is_new: boolean;
+}
+
+export interface Provider {
+  id: number;
+  name: string;
+  kind: string;
+  distance_m: number;
+  rating: Rating;
+  price_min_paise: number;
+  price_max_paise: number;
+  diet_tags: Diet[];
+  meal_count: number;
+}
+
+export interface ProviderDetail extends Provider {
+  campus_ids: number[];
+  seed_note: string;
+}
+
+export interface Meal {
+  id: number;
+  provider_id: number;
+  name: string;
+  slot: MealSlot;
+  diet: Diet;
+  price_paise: number;
+  calories: number;
+  protein_g: number | null;
+  carbs_g: number;
+  fat_g: number;
+  nutrition_source: "provider" | "estimate";
+}
+
+export interface FitFuelItem extends Meal {
+  provider_name: string;
+  estimated: boolean;
+  protein_per_rupee: number | null;
+}
+
+export type FitFuelSort = "protein_per_rupee" | "price" | "protein";
+
+export interface FitFuelParams {
+  min_protein?: number;
+  max_cal?: number;
+  max_price?: number;
+  diet?: Diet;
+  sort?: FitFuelSort;
+  exclude_estimates?: boolean;
+  campus_id?: number;
+}
+
+export interface ProviderListParams {
+  campus_id?: number;
+  diet?: Diet;
+  max_price?: number;
+}
+
+export interface MealListParams {
+  provider_id?: number;
+  diet?: Diet;
+  max_price?: number;
+  min_protein?: number;
+  slot?: MealSlot;
+}
+
+export interface QuoteItemIn {
+  meal_id: number;
+  weekdays: number[];
+}
+
+export interface QuoteRequest {
+  term_days: number;
+  start_date: string; // YYYY-MM-DD
+  items: QuoteItemIn[];
+}
+
+export interface QuoteLine {
+  meal_id: number;
+  name: string;
+  price_paise: number;
+  occurrences: number;
+  gross_paise: number;
+}
+
+export interface Quote {
+  term_days: number;
+  start_date: string;
+  end_date: string;
+  discount_bps: number;
+  gross_paise: number;
+  discount_paise: number;
+  net_paise: number;
+  lines: QuoteLine[];
+}
+
+export interface Subscription {
+  id: number;
+  status: string;
+  term_days: number;
+  discount_bps: number;
+  start_date: string;
+  end_date: string;
+  wallet_credit_paise: number;
+  gross_paise: number;
+  discount_paise: number;
+  net_paise: number;
+}
+
+export interface SubscriptionCreateResult extends Subscription {
+  wallet_applied_paise: number;
+  payable_paise: number;
+}
+
+export interface SubscriptionItem {
+  id: number;
+  meal_id: number;
+  meal_name: string;
+  slot: MealSlot;
+  weekday: number;
+  price_paise: number;
+}
+
+export interface MealInstance {
+  id: number;
+  subscription_item_id: number;
+  date: string;
+  slot: MealSlot;
+  meal_id: number;
+  meal_name: string;
+  provider_name: string;
+  status: MealInstanceStatus;
+  skipped_at: string | null;
+  credit_paise: number;
+}
+
+export interface SubscriptionMeItem extends Subscription {
+  items: SubscriptionItem[];
+  instances: MealInstance[];
+}
+
+export interface SubscriptionsMe {
+  student_id: number;
+  wallet_credit_paise: number;
+  subscriptions: SubscriptionMeItem[];
+}
+
+export interface SkipResult {
+  instance_id: number;
+  status: MealInstanceStatus;
+  credit_paise: number;
+  wallet_credit_paise: number;
+}
+
+export interface PauseRequest {
+  start_date: string;
+  days: number;
+}
+
+export interface PauseResult {
+  subscription_id: number;
+  days_requested: number;
+  days_used_this_month: number;
+  meals_paused: number;
+  credit_paise: number;
+  wallet_credit_paise: number;
+}
+
+export interface Tier {
+  min_participants: number;
+  discount_paise: number;
+}
+
+export interface DropProgress {
+  current_tier_paise: number;
+  next_tier_paise: number | null;
+  participants_needed: number;
+}
+
+export interface Drop {
+  id: number;
+  provider_id: number;
+  provider_name: string;
+  pickup_point_id: number;
+  pickup_point_name: string;
+  campus_id: number;
+  window_start: string;
+  window_end: string;
+  cutoff_at: string;
+  status: DropStatus;
+  participants_count: number;
+  progress: DropProgress;
+  tiers: Tier[];
+  simulated: boolean;
+}
+
+export interface DropListParams {
+  campus_id?: number;
+  status?: DropStatus;
+}
+
+export interface DropCreateRequest {
+  provider_id: number;
+  pickup_point_id: number;
+  window_start: string;
+  window_end: string;
+  cutoff_at: string;
+}
+
+export interface JoinItemIn {
+  meal_id: number;
+  qty: number;
+}
+
+export interface DropJoinRequest {
+  items: JoinItemIn[];
+}
+
+export interface BillLine {
+  participant_id: number;
+  subtotal_paise: number;
+  discount_paise: number;
+  delivery_fee_share_paise: number;
+  payable_paise: number;
+}
+
+export interface DropJoinResult {
+  participant_id: number;
+  order_id: number;
+  bill: BillLine;
+  wallet_applied_paise: number;
+  payable_after_wallet_paise: number;
+  drop: Drop;
+  simulated: boolean;
+}
+
+export interface ReviewCreateRequest {
+  order_item_id: number;
+  taste: number;
+  portion: number;
+  value: number;
+  text?: string | null;
+}
+
+export interface ReviewCreated {
+  review_id: number;
+  status: ReviewStatus;
+  published: boolean;
+  needs_report: boolean;
+  message: string;
+}
+
+export interface Review {
+  id: number;
+  meal_id: number;
+  meal_name: string;
+  provider_id: number;
+  provider_name: string;
+  student_name: string;
+  taste: number;
+  portion: number;
+  value: number;
+  overall: number;
+  text: string | null;
+  created_at: string;
+}
+
+export interface ReviewList {
+  provider_rating: Rating | null;
+  reviews: Review[];
+}
+
+export interface ReviewListParams {
+  provider_id?: number;
+  meal_id?: number;
+}
+
+// --- AI contract types (implemented in Phase 6) -----------------------------
+
+export type SearchFilters = {
+  diet: Diet | null;
+  max_price_paise: number | null;
+  min_protein_g: number | null;
+  max_calories: number | null;
+};
+
+export interface AiSearchRequest {
+  query: string;
+}
+
+export interface AiSearchResult {
+  mode: AiMode;
+  filters: SearchFilters;
+  results: FitFuelItem[];
+  explanation: string | null;
+  simulated: boolean;
+}
+
+export interface AiSummaryResult {
+  mode: AiMode;
+  provider_id: number;
+  summary: string;
+  review_count: number;
+  simulated: boolean;
+}
+
+export interface AiExplainResult {
+  mode: AiMode;
+  meal_id: number;
+  meal_name: string;
+  reason: string;
+  simulated: boolean;
+}
+
+// --- ops contract types (implemented in Phase 7) ----------------------------
+
+export interface OpsOrdersPoint {
+  date: string;
+  orders: number;
+  delivered: number;
+  skipped: number;
+  missed: number;
+}
+
+export interface OpsProviderRating {
+  provider_id: number;
+  provider_name: string;
+  rating: number | null;
+  review_count: number;
+}
+
+export interface OpsMetrics {
+  orders_per_day: OpsOrdersPoint[];
+  subscription_utilization_pct: number;
+  skip_rate_pct: number;
+  average_rating_by_provider: OpsProviderRating[];
+  drop_fill_rate_pct: number;
+  held_reviews_count: number;
+  totals: {
+    students: number;
+    providers: number;
+    subscriptions: number;
+    orders: number;
+    meal_instances: number;
+  };
+}
+
+// --- auth token storage -----------------------------------------------------
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string): void {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    /* ignore quota / privacy-mode errors */
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+// --- transport --------------------------------------------------------------
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+type QueryValue = string | number | boolean | null | undefined;
+
+function buildQuery(params?: Record<string, QueryValue>): string {
+  if (!params) return "";
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+  query?: Record<string, QueryValue>;
+  signal?: AbortSignal;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = "GET", body, query, signal } = options;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = getAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}${buildQuery(query)}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(
+      0,
+      "NETWORK_ERROR",
+      "Could not reach CampusBite. Check that the backend is running, then try again.",
+    );
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  let payload: unknown = undefined;
+  const text = await response.text();
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = undefined;
+    }
+  }
+
+  if (!response.ok) {
+    const envelope = payload as
+      | { error?: { code?: string; message?: string } }
+      | undefined;
+    const code = envelope?.error?.code ?? `HTTP_${response.status}`;
+    const message =
+      envelope?.error?.message ?? "Something went wrong. Please try again.";
+    throw new ApiError(response.status, code, message);
+  }
+
+  return payload as T;
+}
+
+// --- endpoints (one function per contract row) ------------------------------
+
+export const api = {
+  // campuses
+  getCampuses: (signal?: AbortSignal) =>
+    request<Campus[]>("/campuses", { signal }),
+
+  // auth + onboarding
+  verifyEmail: (payload: VerifyEmailRequest) =>
+    request<VerifyEmailResponse>("/auth/verify-email", {
+      method: "POST",
+      body: payload,
+    }),
+  createStudent: (payload: StudentCreateRequest) =>
+    request<StudentCreatedResponse>("/students", {
+      method: "POST",
+      body: payload,
+    }),
+
+  // discovery
+  getProviders: (params: ProviderListParams = {}, signal?: AbortSignal) =>
+    request<Provider[]>("/providers", {
+      query: { ...params },
+      signal,
+    }),
+  getProvider: (providerId: number, signal?: AbortSignal) =>
+    request<ProviderDetail>(`/providers/${providerId}`, { signal }),
+  getMeals: (params: MealListParams = {}, signal?: AbortSignal) =>
+    request<Meal[]>("/meals", {
+      query: { ...params },
+      signal,
+    }),
+
+  // virtual mess
+  quoteSubscription: (payload: QuoteRequest, signal?: AbortSignal) =>
+    request<Quote>("/subscriptions/quote", {
+      method: "POST",
+      body: payload,
+      signal,
+    }),
+  createSubscription: (payload: QuoteRequest) =>
+    request<SubscriptionCreateResult>("/subscriptions", {
+      method: "POST",
+      body: payload,
+    }),
+  getMySubscriptions: (signal?: AbortSignal) =>
+    request<SubscriptionsMe>("/subscriptions/me", { signal }),
+  skipMealInstance: (instanceId: number) =>
+    request<SkipResult>(`/meal-instances/${instanceId}/skip`, {
+      method: "POST",
+    }),
+  pauseSubscription: (subscriptionId: number, payload: PauseRequest) =>
+    request<PauseResult>(`/subscriptions/${subscriptionId}/pause`, {
+      method: "POST",
+      body: payload,
+    }),
+
+  // campus drops
+  getDrops: (params: DropListParams = {}, signal?: AbortSignal) =>
+    request<Drop[]>("/drops", { query: { ...params }, signal }),
+  getDrop: (dropId: number, signal?: AbortSignal) =>
+    request<Drop>(`/drops/${dropId}`, { signal }),
+  createDrop: (payload: DropCreateRequest) =>
+    request<Drop>("/drops", { method: "POST", body: payload }),
+  joinDrop: (dropId: number, payload: DropJoinRequest) =>
+    request<DropJoinResult>(`/drops/${dropId}/join`, {
+      method: "POST",
+      body: payload,
+    }),
+  advanceDrop: (dropId: number) =>
+    request<Drop>(`/admin/drops/${dropId}/advance`, { method: "POST" }),
+
+  // food pulse (reviews)
+  createReview: (payload: ReviewCreateRequest) =>
+    request<ReviewCreated>("/reviews", { method: "POST", body: payload }),
+  getReviews: (params: ReviewListParams = {}, signal?: AbortSignal) =>
+    request<ReviewList>("/reviews", { query: { ...params }, signal }),
+
+  // fitfuel
+  getFitFuel: (params: FitFuelParams = {}, signal?: AbortSignal) =>
+    request<FitFuelItem[]>("/fitfuel", {
+      query: {
+        min_protein: params.min_protein,
+        max_cal: params.max_cal,
+        max_price: params.max_price,
+        diet: params.diet,
+        sort: params.sort,
+        exclude_estimates: params.exclude_estimates,
+        campus_id: params.campus_id,
+      },
+      signal,
+    }),
+
+  // AI (Phase 6)
+  aiSearch: (payload: AiSearchRequest) =>
+    request<AiSearchResult>("/ai/search", { method: "POST", body: payload }),
+  aiSummary: (providerId: number, signal?: AbortSignal) =>
+    request<AiSummaryResult>(`/ai/summary/${providerId}`, { signal }),
+  aiExplain: (mealId: number, signal?: AbortSignal) =>
+    request<AiExplainResult>("/ai/explain", {
+      query: { meal_id: mealId },
+      signal,
+    }),
+
+  // ops (Phase 7)
+  getOpsMetrics: (signal?: AbortSignal) =>
+    request<OpsMetrics>("/ops/metrics", { signal }),
+};

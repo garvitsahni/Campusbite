@@ -41,6 +41,7 @@ Dark mode via `prefers-color-scheme` plus a manual toggle. All text/background p
 - `SimulatedBadge` (small outlined pill: "Simulated") and `AiModeBadge` ("AI-assisted" / "Rule-based")
 - `EmptyState`, `Skeleton`, `ErrorState` (every data view must implement all three + loading)
 - `QRCard` (client-side QR, for drop collection)
+- `Button`, `TextField`, `ConfirmSheet`, `ThemeToggle` (shared interaction pieces used by the rules above)
 
 ## Interaction rules
 - Every list has loading skeleton, empty state, error state with retry

@@ -1,3 +1,155 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Design tokens — docs/DESIGN_SYSTEM.md. Hex values are the source of truth;
+   the -rgb triplets mirror them so Tailwind can apply opacity modifiers. */
+:root {
+  --cb-primary: #f26b1d;
+  --cb-primary-rgb: 242 107 29;
+  --cb-primary-ink: #ffffff;
+  --cb-primary-ink-rgb: 255 255 255;
+  --cb-bg: #fff8f2;
+  --cb-bg-rgb: 255 248 242;
+  --cb-surface: #ffffff;
+  --cb-surface-rgb: 255 255 255;
+  --cb-surface-2: #fdebdd;
+  --cb-surface-2-rgb: 253 235 221;
+  --cb-text: #1f1a17;
+  --cb-text-rgb: 31 26 23;
+  --cb-muted: #6b5f57;
+  --cb-muted-rgb: 107 95 87;
+  --cb-border: #ebd9cb;
+  --cb-border-rgb: 235 217 203;
+  --cb-success: #1e8e4e;
+  --cb-success-rgb: 30 142 78;
+  --cb-warning: #b26a00;
+  --cb-warning-rgb: 178 106 0;
+  --cb-danger: #c73a2f;
+  --cb-danger-rgb: 199 58 47;
+  --cb-veg: #1e8e4e;
+  --cb-veg-rgb: 30 142 78;
+  --cb-nonveg: #a8281d;
+  --cb-nonveg-rgb: 168 40 29;
+  --cb-shadow: 0 4px 16px rgba(60, 30, 10, 0.08);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --cb-primary: #ff8a4c;
+    --cb-primary-rgb: 255 138 76;
+    --cb-primary-ink: #1a0e05;
+    --cb-primary-ink-rgb: 26 14 5;
+    --cb-bg: #14110f;
+    --cb-bg-rgb: 20 17 15;
+    --cb-surface: #1e1a17;
+    --cb-surface-rgb: 30 26 23;
+    --cb-surface-2: #2a231e;
+    --cb-surface-2-rgb: 42 35 30;
+    --cb-text: #f5eee8;
+    --cb-text-rgb: 245 238 232;
+    --cb-muted: #b5a89e;
+    --cb-muted-rgb: 181 168 158;
+    --cb-border: #3a312b;
+    --cb-border-rgb: 58 49 43;
+    --cb-success: #4cc38a;
+    --cb-success-rgb: 76 195 138;
+    --cb-warning: #f2b24d;
+    --cb-warning-rgb: 242 178 77;
+    --cb-danger: #ff7a6e;
+    --cb-danger-rgb: 255 122 110;
+    --cb-veg: #4cc38a;
+    --cb-veg-rgb: 76 195 138;
+    --cb-nonveg: #ff7a6e;
+    --cb-nonveg-rgb: 255 122 110;
+    --cb-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --cb-primary: #ff8a4c;
+  --cb-primary-rgb: 255 138 76;
+  --cb-primary-ink: #1a0e05;
+  --cb-primary-ink-rgb: 26 14 5;
+  --cb-bg: #14110f;
+  --cb-bg-rgb: 20 17 15;
+  --cb-surface: #1e1a17;
+  --cb-surface-rgb: 30 26 23;
+  --cb-surface-2: #2a231e;
+  --cb-surface-2-rgb: 42 35 30;
+  --cb-text: #f5eee8;
+  --cb-text-rgb: 245 238 232;
+  --cb-muted: #b5a89e;
+  --cb-muted-rgb: 181 168 158;
+  --cb-border: #3a312b;
+  --cb-border-rgb: 58 49 43;
+  --cb-success: #4cc38a;
+  --cb-success-rgb: 76 195 138;
+  --cb-warning: #f2b24d;
+  --cb-warning-rgb: 242 178 77;
+  --cb-danger: #ff7a6e;
+  --cb-danger-rgb: 255 122 110;
+  --cb-veg: #4cc38a;
+  --cb-veg-rgb: 76 195 138;
+  --cb-nonveg: #ff7a6e;
+  --cb-nonveg-rgb: 255 122 110;
+  --cb-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base text-text antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display font-semibold text-text;
+  }
+
+  /* Visible keyboard focus everywhere. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--cb-primary-rgb));
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  /* Prices and nutrition use tabular numerals (Inter). */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Respect prefers-reduced-motion for every animation and transition. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

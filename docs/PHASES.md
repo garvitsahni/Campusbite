@@ -17,3 +17,4 @@ Each phase ends with a git commit `phase-N: ...` and pasted raw output of the ex
 ## Tracked deferrals (agents: add here instead of leaving TODOs in code)
 - [ ] Playwright smoke test (nice to have)
 - [ ] Postgres run-through (only claim compatibility after a real run)
+- [ ] Palette contrast audit: light-mode white on `--cb-primary` is 3.05:1 and small `--cb-success` / `--cb-warning` text on light surfaces is ~4.2:1. Tokens are used exactly as specified in DESIGN_SYSTEM.md; revisit with the design owner before claiming full AA on those pairs.
