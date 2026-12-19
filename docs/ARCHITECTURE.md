@@ -1,0 +1,134 @@
+# ARCHITECTURE — CampusBite 2.0 Prototype
+
+## 1. Overview
+```
+React (Vite, TS, Tailwind)  ──HTTP/JSON──►  FastAPI
+                                             ├─ routers/      (thin: validate, call services)
+                                             ├─ services/     (orchestration, DB access)
+                                             ├─ engines/      (PURE deterministic logic, no DB, no network)
+                                             ├─ ai/           (Gemini adapter + fallbacks)
+                                             └─ SQLAlchemy ──► SQLite (Postgres-compatible schema)
+```
+Rule: **engines/ are pure functions** (input dataclasses in, result dataclasses out). They import nothing from FastAPI, SQLAlchemy or ai/. This makes them trivially testable and keeps verdicts deterministic.
+
+## 2. Repo layout
+```
+campusbite/
+  AGENTS.md
+  docs/            (these files)
+  backend/
+    app/
+      main.py  config.py  db.py  seed.py
+      models/      (SQLAlchemy models)
+      schemas/     (Pydantic request/response)
+      routers/     (auth, campuses, providers, meals, subscriptions, drops, reviews, fitfuel, ai, ops)
+      services/
+      engines/     pricing.py  subscription.py  drops.py  reviews.py  fitfuel.py
+      ai/          client.py  summarize.py  explain.py  nl_search.py  fallbacks.py
+    tests/
+  frontend/
+    src/ (pages/, components/, lib/api.ts, lib/format.ts, styles/)
+  README.md
+```
+
+## 3. Data model (all money = integer paise)
+- **Campus**(id, name, email_domain, city)
+- **Student**(id, campus_id, name, email, diet [veg|egg|nonveg], monthly_budget_paise, protein_goal_g?, verified_at)
+- **Provider**(id, name, kind [mess|cloud_kitchen|tiffin|restaurant], distance_m, rating_seed_note)
+- **ProviderCampus**(provider_id, campus_id)
+- **Meal**(id, provider_id, name, slot [breakfast|lunch|dinner|snack], diet, price_paise, calories, protein_g, carbs_g, fat_g, nutrition_source [provider|estimate])
+- **Plan**(id, name, term_days [7|28], discount_bps) — discount in basis points
+- **Subscription**(id, student_id, plan_id, start_date, status [active|paused|ended], wallet_credit_paise)
+- **SubscriptionItem**(id, subscription_id, meal_id, weekday 0-6)
+- **MealInstance**(id, subscription_item_id, date, status [scheduled|skipped|paused|delivered|missed], skipped_at?, credit_paise)
+- **PickupPoint**(id, campus_id, name)
+- **GroupDrop**(id, provider_id, pickup_point_id, window_start, window_end, cutoff_at, status [open|locked|ready|collected])
+- **DropParticipant**(id, drop_id, student_id, joined_at)
+- **DropItem**(id, participant_id, meal_id, qty)
+- **Order**(id, student_id, source [subscription|drop|single], status, placed_at, delivered_at?) and **OrderItem**(order_id, meal_id, qty, price_paise)
+- **Review**(id, student_id, order_item_id, meal_id, taste, portion, value, text?, status [published|held_for_safety|rejected], created_at)
+- **ReviewReport**(id, review_id, reason, created_at) — moderation/safety channel
+- **ConfigSnapshot** not needed; thresholds live in config.py
+
+Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), DropParticipant(drop_id).
+
+## 4. API contract (JSON, prefix /api)
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /campuses | list campuses |
+| POST | /auth/verify-email | simulated verification → returns student token (JWT-lite or session id) |
+| POST | /students | create profile from onboarding |
+| GET | /providers?campus_id&diet&max_price | discover |
+| GET | /providers/{id} | detail + aggregate rating + summary |
+| GET | /meals?provider_id&diet&max_price&min_protein | meals |
+| POST | /subscriptions/quote | pricing engine preview (no write) |
+| POST | /subscriptions | create |
+| GET | /subscriptions/me | with calendar |
+| POST | /meal-instances/{id}/skip | skip engine decides credit |
+| POST | /subscriptions/{id}/pause | pause engine |
+| GET | /drops?campus_id&status | list drops |
+| POST | /drops | create drop |
+| POST | /drops/{id}/join | join with items |
+| GET | /drops/{id} | tiers, progress, status |
+| POST | /admin/drops/{id}/advance | simulated status change |
+| POST | /reviews | create (eligibility engine decides) |
+| GET | /reviews?provider_id\|meal_id | published only |
+| GET | /fitfuel?min_protein&max_cal&max_price&diet&sort | ranked meals |
+| POST | /ai/search | NL → filters (+ results) |
+| GET | /ai/summary/{provider_id} | review summary |
+| GET | /ai/explain?meal_id | recommendation reason |
+| GET | /ops/metrics | aggregates for dashboard |
+
+Every AI response includes `"mode": "ai_assisted" | "rule_based"`. Every simulated flow response includes `"simulated": true`.
+Errors: `{ "error": { "code": "REVIEW_NOT_ELIGIBLE", "message": "..." } }` with proper HTTP status.
+
+## 5. Business rules (engines) — each needs unit tests
+
+### 5.1 Pricing & subscription (`engines/pricing.py`, `engines/subscription.py`)
+- `gross = Σ(meal.price_paise × occurrences in term)`
+- `discount = floor(gross × plan.discount_bps / 10_000)`; `net = gross − discount`
+- Default plans (config): 7-day = 500 bps (5%), 28-day = 1000 bps (10%)
+- Skip: if `skipped_at ≤ meal_datetime − SKIP_CUTOFF_HOURS` (default 10h) → credit = `meal.price_paise − floor(meal.price_paise × plan.discount_bps / 10_000)` (what the student actually paid for that meal); else credit = 0
+- Credits go to `wallet_credit_paise`; credits can be used on a later subscription or drop; no cash refunds in prototype
+- Pause: max `MAX_PAUSE_DAYS_PER_MONTH` (default 7). Paused days' meals → status `paused`, credited same as an on-time skip. Reject a pause beyond the limit with `PAUSE_LIMIT_EXCEEDED`
+- Cannot skip a meal already delivered or in the past
+
+Test cases to include: exact rounding, discount at both plans, skip exactly at cutoff (credit), 1 minute after cutoff (no credit), pause limit boundary (7 ok, 8 rejected), skip of past meal rejected.
+
+### 5.2 Review eligibility & aggregation (`engines/reviews.py`)
+- Eligible iff the student has an `OrderItem` for that meal, with order `delivered_at` within `REVIEW_WINDOW_HOURS` (default 72) of now, and no existing review for that `order_item_id`
+- Safety flag: case-insensitive keyword match on text against `SAFETY_KEYWORDS` (config: e.g. "food poisoning", "vomit", "stomach", "insect", "worm", "cockroach", "hair in", "expired", "fungus", "mould", "mold"). Flagged → status `held_for_safety` + ReviewReport row, never published automatically, never counted in ratings
+- Aggregate score per provider: Bayesian average = `(C×m + Σratings) / (C + n)` where `m` = campus mean overall rating, `C = BAYES_PRIOR_COUNT` (default 5). Overall rating per review = mean(taste, portion, value)
+- Display "New" instead of a score if n < 3 published reviews
+
+### 5.3 Group drops (`engines/drops.py`)
+- Tiers (config): ≥3 participants → ₹10 off per participant; ≥6 → ₹20 off; ≥10 → ₹35 off (store in paise)
+- Delivery fee for the drop (config, default ₹30) is split equally across participants (remainder paise assigned to earliest joiners)
+- Discount applies per participant to their subtotal, never below zero
+- Join rejected if status ≠ open or now > cutoff_at (`DROP_CLOSED`)
+- Progress helper returns `current_tier`, `next_tier`, `participants_needed`
+
+Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rejection, discount cannot exceed subtotal.
+
+### 5.4 FitFuel (`engines/fitfuel.py`)
+- `protein_per_rupee = protein_g / (price_paise / 100)`
+- Filters are AND-combined; ties broken by lower price then higher protein
+- Meals with `nutrition_source = estimate` are included but flagged `estimated: true`; a toggle "Exclude estimates" is supported
+- Never show protein_per_rupee for meals with null protein
+
+### 5.5 Recommendation ranking (`engines/fitfuel.py` or `engines/rank.py`)
+- Deterministic score for "Recommended for you": `0.4×value_score + 0.3×rating_score + 0.2×protein_score + 0.1×budget_fit`, each normalised 0–1 within the campus candidate set, weights in config
+- The AI layer may only EXPLAIN the top result from these numbers; it cannot change the ranking
+
+## 6. AI layer rules
+- `ai/client.py`: single function `generate(prompt, schema?) -> str | None`; returns `None` on missing key, timeout (5s) or error. Callers must handle `None` by using `fallbacks.py`
+- Prompts include only DB-sourced facts passed in as JSON; instruct the model to use only those facts
+- NL search: model returns JSON matching a Pydantic `SearchFilters` schema; validate strictly; on validation failure use the fallback regex parser (handles "veg", "non veg", "under N", "protein", "high protein")
+- Never log API keys; never send student emails to the model
+
+## 7. Security & privacy (prototype level)
+- No real PII beyond seeded fake data; consent text on onboarding; CORS restricted to the frontend origin; input validation via Pydantic; no raw SQL string building
+
+## 8. Testing
+- `pytest` unit tests for every engine; API tests for each router happy path + the key rejection (eligibility, pause limit, drop closed); seed integrity test; ops metrics equals SQL aggregate test
+- Frontend: build + lint required; add Playwright smoke test for the demo flow in the last phase if time allows
