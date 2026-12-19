@@ -1,0 +1,79 @@
+"""Central configuration — every business threshold lives here (AGENTS.md rule 8).
+
+All money values are integer paise. All datetimes are stored as naive UTC;
+the campus timezone only matters when interpreting a meal's date and slot time.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# (min_participants, discount_paise)
+Tier = tuple[int, int]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    app_name: str = "CampusBite"
+    app_version: str = "0.1.0"
+
+    # --- storage & security ---
+    database_url: str = "sqlite:///./campusbite.db"
+    secret_key: str = "dev-insecure-secret-change-me"
+    session_ttl_hours: int = 168
+    frontend_origin: str = "http://localhost:5173"
+
+    # --- LLM (absent key -> deterministic fallback) ---
+    gemini_api_key: str | None = None
+
+    # --- time (ARCHITECTURE 5.1) ---
+    campus_timezone: str = "Asia/Kolkata"
+    slot_times: dict[str, str] = {
+        "breakfast": "08:00",
+        "lunch": "13:00",
+        "dinner": "20:00",
+        "snack": "17:00",
+    }
+
+    # --- pricing & subscription (ARCHITECTURE 5.1) ---
+    plan_discounts_bps: dict[int, int] = {7: 500, 28: 1000}
+    skip_cutoff_hours: int = 10
+    max_pause_days_per_month: int = 7
+
+    # --- reviews (ARCHITECTURE 5.2) ---
+    review_window_hours: int = 72
+    bayes_prior_count: int = 5
+    min_reviews_for_score: int = 3
+    safety_keywords: tuple[str, ...] = (
+        "food poisoning",
+        "vomit",
+        "stomach",
+        "insect",
+        "worm",
+        "cockroach",
+        "hair in",
+        "expired",
+        "fungus",
+        "mould",
+        "mold",
+    )
+
+    # --- group drops (ARCHITECTURE 5.3) ---
+    drop_tiers: tuple[Tier, ...] = ((3, 1000), (6, 2000), (10, 3500))
+    drop_delivery_fee_paise: int = 3000
+
+    # --- recommendation ranking (ARCHITECTURE 5.5) ---
+    rank_weights: dict[str, float] = {
+        "value": 0.4,
+        "rating": 0.3,
+        "protein": 0.2,
+        "budget_fit": 0.1,
+    }
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
