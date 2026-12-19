@@ -253,6 +253,19 @@ export interface SkipResult {
   wallet_credit_paise: number;
 }
 
+export interface SkipPreview {
+  instance_id: number;
+  allowed: boolean;
+  reason: string;
+  meal_name: string;
+  meal_date: string;
+  slot: MealSlot;
+  provider_name: string;
+  credit_paise: number;
+  wallet_total_before_paise: number;
+  wallet_total_after_paise: number;
+}
+
 export interface PauseRequest {
   start_date: string;
   days: number;
@@ -265,6 +278,23 @@ export interface PauseResult {
   meals_paused: number;
   credit_paise: number;
   wallet_credit_paise: number;
+}
+
+export interface PausePreview {
+  subscription_id: number;
+  allowed: boolean;
+  reason: string;
+  start_date: string;
+  end_date: string;
+  days_requested: number;
+  days_used_this_month: number;
+  days_after_this_month: number;
+  days_remaining_this_month: number;
+  max_pause_days_per_month: number;
+  meals_paused: number;
+  credit_paise: number;
+  wallet_total_before_paise: number;
+  wallet_total_after_paise: number;
 }
 
 export interface Tier {
@@ -610,9 +640,16 @@ export const api = {
     }),
   getMySubscriptions: (signal?: AbortSignal) =>
     request<SubscriptionsMe>("/subscriptions/me", { signal }),
+  getSkipPreview: (instanceId: number) =>
+    request<SkipPreview>(`/meal-instances/${instanceId}/skip-preview`),
   skipMealInstance: (instanceId: number) =>
     request<SkipResult>(`/meal-instances/${instanceId}/skip`, {
       method: "POST",
+    }),
+  getPausePreview: (subscriptionId: number, payload: PauseRequest) =>
+    request<PausePreview>(`/subscriptions/${subscriptionId}/pause-preview`, {
+      method: "POST",
+      body: payload,
     }),
   pauseSubscription: (subscriptionId: number, payload: PauseRequest) =>
     request<PauseResult>(`/subscriptions/${subscriptionId}/pause`, {

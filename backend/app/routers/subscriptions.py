@@ -8,10 +8,12 @@ from app.deps import get_current_student, get_now
 from app.models import Student
 from app.schemas.subscriptions import (
     PauseOut,
+    PausePreviewOut,
     PauseRequest,
     QuoteOut,
     QuoteRequest,
     SkipOut,
+    SkipPreviewOut,
     SubscriptionCreateOut,
     SubscriptionsMeOut,
 )
@@ -44,6 +46,16 @@ def my_subscriptions(
     return subscription_service.get_my_subscriptions(db, student)
 
 
+@router.get("/meal-instances/{instance_id}/skip-preview", response_model=SkipPreviewOut)
+def skip_meal_preview(
+    instance_id: int,
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+) -> SkipPreviewOut:
+    return subscription_service.preview_skip(db, student, instance_id, now)
+
+
 @router.post("/meal-instances/{instance_id}/skip", response_model=SkipOut)
 def skip_meal(
     instance_id: int,
@@ -52,6 +64,16 @@ def skip_meal(
     now: datetime = Depends(get_now),
 ) -> SkipOut:
     return subscription_service.skip_instance(db, student, instance_id, now)
+
+
+@router.post("/subscriptions/{subscription_id}/pause-preview", response_model=PausePreviewOut)
+def pause_subscription_preview(
+    subscription_id: int,
+    payload: PauseRequest,
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+) -> PausePreviewOut:
+    return subscription_service.preview_pause(db, student, subscription_id, payload)
 
 
 @router.post("/subscriptions/{subscription_id}/pause", response_model=PauseOut)

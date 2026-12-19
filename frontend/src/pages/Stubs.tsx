@@ -38,28 +38,6 @@ function StubPage({ eyebrow, title, description, phase }: StubPageProps) {
   );
 }
 
-export function PlanBuilderPage() {
-  return (
-    <StubPage
-      eyebrow="Virtual Mess"
-      title="Plan builder"
-      description="Choose a provider and meal per slot, weekdays, start date and a 1-week or 4-week term. The live quote comes from POST /subscriptions/quote with a gross, discount and net breakdown."
-      phase="Phase 5.2"
-    />
-  );
-}
-
-export function MyMessPage() {
-  return (
-    <StubPage
-      eyebrow="Virtual Mess"
-      title="My Mess"
-      description="Your mess calendar with scheduled, skipped, paused and delivered meals, wallet credit, and skip or pause confirmations that state the exact credit consequence before you confirm."
-      phase="Phase 5.2"
-    />
-  );
-}
-
 export function DropsPage() {
   return (
     <StubPage

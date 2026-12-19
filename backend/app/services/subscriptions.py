@@ -25,12 +25,14 @@ from app.models import (
 from app.schemas.subscriptions import (
     MealInstanceOut,
     PauseOut,
+    PausePreviewOut,
     PauseRequest,
     QuoteItemIn,
     QuoteLineOut,
     QuoteOut,
     QuoteRequest,
     SkipOut,
+    SkipPreviewOut,
     SubscriptionCreateOut,
     SubscriptionItemOut,
     SubscriptionMeItem,
@@ -297,7 +299,19 @@ def _owned_subscription(db: Session, student: Student, subscription_id: int) -> 
     return sub
 
 
-def skip_instance(db: Session, student: Student, instance_id: int, now: datetime) -> SkipOut:
+def _student_wallet_total(db: Session, student_id: int) -> int:
+    """Total wallet credit across all of a student's subscriptions."""
+    total = db.scalar(
+        select(func.coalesce(func.sum(Subscription.wallet_credit_paise), 0)).where(
+            Subscription.student_id == student_id
+        )
+    )
+    return int(total or 0)
+
+
+def _load_owned_instance(
+    db: Session, student: Student, instance_id: int
+) -> tuple[MealInstance, Subscription, Meal, Plan]:
     inst = db.get(MealInstance, instance_id)
     if inst is None:
         raise AppError(NOT_FOUND, "Meal not found.", 404)
@@ -308,7 +322,13 @@ def skip_instance(db: Session, student: Student, instance_id: int, now: datetime
     meal = db.get(Meal, item.meal_id)
     plan = db.get(Plan, sub.plan_id)
     assert meal is not None and plan is not None
-    decision = subscription_engine.decide_skip(
+    return inst, sub, meal, plan
+
+
+def _skip_decision(
+    inst: MealInstance, meal: Meal, plan: Plan, now: datetime
+) -> subscription_engine.SkipDecision:
+    return subscription_engine.decide_skip(
         subscription_engine.SkipRequest(
             status=inst.status,
             meal_datetime=clock.meal_datetime_utc(inst.date, meal.slot),
@@ -318,6 +338,34 @@ def skip_instance(db: Session, student: Student, instance_id: int, now: datetime
             now=now,
         )
     )
+
+
+def preview_skip(
+    db: Session, student: Student, instance_id: int, now: datetime
+) -> SkipPreviewOut:
+    """Read-only preview of the skip verdict for the confirm sheet."""
+    inst, _sub, meal, plan = _load_owned_instance(db, student, instance_id)
+    decision = _skip_decision(inst, meal, plan, now)
+    provider = db.get(Provider, meal.provider_id)
+    credit = decision.credit_paise if decision.allowed else 0
+    wallet_before = _student_wallet_total(db, student.id)
+    return SkipPreviewOut(
+        instance_id=inst.id,
+        allowed=decision.allowed,
+        reason=decision.reason,
+        meal_name=meal.name,
+        meal_date=inst.date,
+        slot=meal.slot,
+        provider_name=provider.name if provider is not None else "",
+        credit_paise=credit,
+        wallet_total_before_paise=wallet_before,
+        wallet_total_after_paise=wallet_before + credit,
+    )
+
+
+def skip_instance(db: Session, student: Student, instance_id: int, now: datetime) -> SkipOut:
+    inst, sub, meal, plan = _load_owned_instance(db, student, instance_id)
+    decision = _skip_decision(inst, meal, plan, now)
     if not decision.allowed:
         raise AppError(
             SKIP_PAST_MEAL,
@@ -355,6 +403,71 @@ def _paused_days_in_month(db: Session, student_id: int, year: int, month: int) -
     return used
 
 
+def _pausable_instances(
+    db: Session, subscription_id: int, plan: Plan, start: date, end: date
+) -> list[tuple[MealInstance, int]]:
+    """Scheduled instances in [start, end] with the exact credit each one earns."""
+    instances = db.scalars(
+        select(MealInstance)
+        .join(SubscriptionItem, MealInstance.subscription_item_id == SubscriptionItem.id)
+        .where(
+            SubscriptionItem.subscription_id == subscription_id,
+            MealInstance.date >= start,
+            MealInstance.date <= end,
+            MealInstance.status == "scheduled",
+        )
+        .order_by(MealInstance.date, MealInstance.id)
+    ).all()
+    out: list[tuple[MealInstance, int]] = []
+    for inst in instances:
+        item = db.get(SubscriptionItem, inst.subscription_item_id)
+        meal = db.get(Meal, item.meal_id)  # type: ignore[union-attr]
+        credit = subscription_engine.pause_meal_credit(
+            meal.price_paise, plan.discount_bps  # type: ignore[union-attr]
+        )
+        out.append((inst, credit))
+    return out
+
+
+def preview_pause(
+    db: Session, student: Student, subscription_id: int, payload: PauseRequest
+) -> PausePreviewOut:
+    """Read-only preview of the pause verdict, limit and credit for the confirm sheet."""
+    sub = _owned_subscription(db, student, subscription_id)
+    settings = get_settings()
+    plan = db.get(Plan, sub.plan_id)
+    assert plan is not None
+    used = _paused_days_in_month(db, student.id, payload.start_date.year, payload.start_date.month)
+    decision = subscription_engine.decide_pause(
+        subscription_engine.PauseRequest(days_requested=payload.days, paused_days_used_this_month=used)
+    )
+    start = payload.start_date
+    end = start + timedelta(days=payload.days - 1)
+    meals_paused = 0
+    credit_total = 0
+    if decision.allowed:
+        pausable = _pausable_instances(db, sub.id, plan, start, end)
+        meals_paused = len(pausable)
+        credit_total = sum(credit for _inst, credit in pausable)
+    wallet_before = _student_wallet_total(db, student.id)
+    return PausePreviewOut(
+        subscription_id=sub.id,
+        allowed=decision.allowed,
+        reason=decision.reason,
+        start_date=start,
+        end_date=end,
+        days_requested=payload.days,
+        days_used_this_month=used,
+        days_after_this_month=decision.new_days_used,
+        days_remaining_this_month=max(0, settings.max_pause_days_per_month - used),
+        max_pause_days_per_month=settings.max_pause_days_per_month,
+        meals_paused=meals_paused,
+        credit_paise=credit_total,
+        wallet_total_before_paise=wallet_before,
+        wallet_total_after_paise=wallet_before + credit_total,
+    )
+
+
 def pause_subscription(
     db: Session, student: Student, subscription_id: int, payload: PauseRequest, now: datetime
 ) -> PauseOut:
@@ -375,27 +488,12 @@ def pause_subscription(
         )
     start = payload.start_date
     end = start + timedelta(days=payload.days - 1)
-    instances = db.scalars(
-        select(MealInstance)
-        .join(SubscriptionItem, MealInstance.subscription_item_id == SubscriptionItem.id)
-        .where(
-            SubscriptionItem.subscription_id == sub.id,
-            MealInstance.date >= start,
-            MealInstance.date <= end,
-            MealInstance.status == "scheduled",
-        )
-        .order_by(MealInstance.date, MealInstance.id)
-    ).all()
-    meals_paused = 0
+    pausable = _pausable_instances(db, sub.id, plan, start, end)
     credit_total = 0
-    for inst in instances:
-        item = db.get(SubscriptionItem, inst.subscription_item_id)
-        meal = db.get(Meal, item.meal_id)  # type: ignore[union-attr]
-        credit = subscription_engine.pause_meal_credit(meal.price_paise, plan.discount_bps)  # type: ignore[union-attr]
+    for inst, credit in pausable:
         inst.status = "paused"
         inst.skipped_at = now
         inst.credit_paise = credit
-        meals_paused += 1
         credit_total += credit
     sub.wallet_credit_paise += credit_total
     db.add(
@@ -411,7 +509,7 @@ def pause_subscription(
         subscription_id=sub.id,
         days_requested=payload.days,
         days_used_this_month=decision.new_days_used,
-        meals_paused=meals_paused,
+        meals_paused=len(pausable),
         credit_paise=credit_total,
         wallet_credit_paise=sub.wallet_credit_paise,
     )

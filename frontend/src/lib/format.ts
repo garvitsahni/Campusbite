@@ -152,6 +152,23 @@ export function formatCalendarDay(value: string): { weekday: string; day: string
   };
 }
 
+/** Today's YYYY-MM-DD calendar date in campus time (Asia/Kolkata), not the browser's zone. */
+export function campusTodayIso(): string {
+  const parts = istFormatter({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(
+    new Date(),
+  );
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** "December 2026" for a YYYY-MM-DD date (used in pause-limit copy). */
+export function formatMonthYear(value: string): string {
+  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
+    parseIsoDate(value),
+  );
+}
+
 /** "Monday, 21 December" for a YYYY-MM-DD calendar date. */
 export function formatCalendarDayFull(value: string): string {
   return new Intl.DateTimeFormat("en-IN", {

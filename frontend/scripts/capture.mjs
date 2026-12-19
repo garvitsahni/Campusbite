@@ -47,6 +47,19 @@ const defaultShots = [
   { name: "provider-390-light", route: "/providers/3", ...MOBILE, theme: "light", auth: true },
   { name: "provider-new-390-light", route: "/providers/8", ...MOBILE, theme: "light", auth: true },
   { name: "provider-1280-light", route: "/providers/3", ...DESKTOP, theme: "light", auth: true },
+  // Virtual Mess — plan builder (read-only: live quote and confirm sheet)
+  { name: "plan-builder-390-light", route: "/mess/plan", ...MOBILE, theme: "light", auth: true },
+  { name: "plan-builder-quote-390-light", route: "/mess/plan", ...MOBILE, theme: "light", auth: true, action: "plan-configure" },
+  { name: "plan-builder-quote-390-dark", route: "/mess/plan", ...MOBILE, theme: "dark", auth: true, action: "plan-configure" },
+  { name: "plan-builder-quote-1280-light", route: "/mess/plan", ...DESKTOP, theme: "light", auth: true, action: "plan-configure" },
+  { name: "plan-builder-confirm-390-light", route: "/mess/plan", ...MOBILE, theme: "light", auth: true, action: "plan-confirm", viewportOnly: true },
+  // Virtual Mess — My Mess (read-only: skip/pause previews do not mutate)
+  { name: "mess-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true },
+  { name: "mess-390-dark", route: "/mess", ...MOBILE, theme: "dark", auth: true },
+  { name: "mess-1280-light", route: "/mess", ...DESKTOP, theme: "light", auth: true },
+  { name: "mess-skip-credit-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true, action: "mess-skip-credit", viewportOnly: true },
+  { name: "mess-pause-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true, action: "mess-pause", viewportOnly: true },
+  { name: "mess-error-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true, offline: true },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -54,17 +67,20 @@ const defaultShots = [
   { name: "styleguide-confirm-dark", route: "/styleguide?sheet=1", ...MOBILE, theme: "dark" },
 ];
 
-const shots = process.env.SHOTS
-  ? process.env.SHOTS.split(",").map((entry) => {
-      const [name, route, theme, width] = entry.split(":");
-      return {
-        name,
-        route,
-        theme: theme ?? "light",
-        ...(Number(width) === 1280 ? DESKTOP : MOBILE),
-      };
-    })
-  : defaultShots;
+const only = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+const shots = (
+  process.env.SHOTS
+    ? process.env.SHOTS.split(",").map((entry) => {
+        const [name, route, theme, width] = entry.split(":");
+        return {
+          name,
+          route,
+          theme: theme ?? "light",
+          ...(Number(width) === 1280 ? DESKTOP : MOBILE),
+        };
+      })
+    : defaultShots
+).filter((shot) => !only || only.has(shot.name));
 
 /** Fetch a real session token for a seeded student through the preview proxy. */
 async function fetchSession(campusId, email) {
@@ -124,6 +140,35 @@ const actions = {
     await page.getByLabel(/Min protein/).fill("60");
     await page.getByText("No kitchens match these filters").waitFor();
     await page.waitForTimeout(450);
+  },
+  async "plan-configure"(page) {
+    await page.getByRole("button", { name: "Add lunch" }).click();
+    await page.getByLabel("Kitchen for lunch").selectOption({ label: "Maa Ka Tiffin Co." });
+    await page.getByRole("radio", { name: /Dal Tadka Thali/ }).check();
+    await page.getByRole("button", { name: "Add dinner" }).click();
+    await page.getByLabel("Kitchen for dinner").selectOption({ label: "Maa Ka Tiffin Co." });
+    await page.getByRole("radio", { name: /Mix Veg Roti Combo/ }).check();
+    await page.getByText("Net total").waitFor();
+    await page
+      .getByText("Updating quote…")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    await page.waitForTimeout(300);
+  },
+  async "plan-confirm"(page) {
+    await actions["plan-configure"](page);
+    await page.getByRole("button", { name: /Start 4-week plan/ }).click();
+    await page.getByRole("alertdialog").waitFor();
+  },
+  async "mess-skip-credit"(page) {
+    await page.getByRole("button", { name: /^Skip lunch:/ }).click();
+    await page.getByRole("alertdialog").waitFor();
+  },
+  async "mess-pause"(page) {
+    await page.getByRole("button", { name: /^Pause plan starting/ }).click();
+    await page.getByLabel("Days").fill("2");
+    await page.getByRole("button", { name: "Review pause" }).click();
+    await page.getByRole("alertdialog").waitFor();
   },
 };
 
@@ -186,16 +231,20 @@ for (const shot of shots) {
     .catch(() => undefined);
   await page.waitForTimeout(300);
 
-  // Full-page screenshots draw fixed elements once at the first viewport. Pin the
-  // mobile tab bar to the document bottom for the capture so it never sits on
-  // top of content mid-page; in the live app it stays fixed to the viewport.
+  // Full-page screenshots draw fixed/sticky elements at the current scroll offset.
+  // Return to the top first, then pin the mobile tab bar to the document bottom
+  // so it never sits on top of content mid-page; in the live app it stays fixed.
+  if (!shot.viewportOnly) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
+  }
   await page.addStyleTag({
     content:
       'html { position: relative; } nav[aria-label="Bottom navigation"] { position: absolute !important; }',
   });
 
   const file = path.join(outDir, `${shot.name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: !shot.viewportOnly });
   const size = await page.evaluate(() => ({
     width: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,

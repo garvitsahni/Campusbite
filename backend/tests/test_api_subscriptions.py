@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from app.models import Meal, MealInstance, Order, OrderItem, Review, Subscription, SubscriptionItem
+from app.models import (
+    Meal,
+    MealInstance,
+    Order,
+    OrderItem,
+    PauseGrant,
+    Review,
+    Subscription,
+    SubscriptionItem,
+)
 
 MONDAY = "2026-12-21"  # a Monday
 LUNCH_DAL = 4  # provider 1 (Maa Ka Tiffin Co.): Dal Tadka Thali 9000 paise
@@ -249,6 +258,249 @@ def test_pause_other_students_subscription_is_404(client, aarav, db):
         headers=headers,
     )
     assert response.status_code == 404
+
+
+# --- skip / pause previews (read-only consequences for the confirm sheets) ---
+
+
+def test_skip_preview_before_cutoff_matches_skip_without_mutation(client, aarav, db):
+    _token, headers, student = aarav
+    sub = db.query(Subscription).filter(Subscription.student_id == student["id"]).one()
+    tomorrow_lunch = _instance_id(db, sub.id, "2026-12-17", "lunch")
+
+    preview = client.get(f"/api/meal-instances/{tomorrow_lunch}/skip-preview", headers=headers)
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["instance_id"] == tomorrow_lunch
+    assert body["allowed"] is True
+    assert body["reason"] == "ok"
+    assert body["meal_name"] == "Dal Tadka Thali"
+    assert body["meal_date"] == "2026-12-17"
+    assert body["slot"] == "lunch"
+    assert body["credit_paise"] == 8100
+    assert body["wallet_total_before_paise"] == 8100
+    assert body["wallet_total_after_paise"] == 16200
+
+    # preview must not mutate anything
+    db.expire_all()
+    assert db.get(MealInstance, tomorrow_lunch).status == "scheduled"
+    assert db.get(Subscription, sub.id).wallet_credit_paise == 8100
+
+    actual = client.post(f"/api/meal-instances/{tomorrow_lunch}/skip", headers=headers)
+    assert actual.status_code == 200, actual.text
+    assert actual.json()["credit_paise"] == body["credit_paise"]
+
+    # once skipped, the same meal can no longer be skipped
+    after = client.get(f"/api/meal-instances/{tomorrow_lunch}/skip-preview", headers=headers)
+    assert after.status_code == 200
+    assert after.json()["allowed"] is False
+    assert after.json()["reason"] == "SKIP_PAST_MEAL"
+    assert after.json()["credit_paise"] == 0
+    assert after.json()["wallet_total_before_paise"] == 16200
+    assert after.json()["wallet_total_after_paise"] == 16200
+
+
+def test_skip_preview_after_cutoff_returns_zero_credit(client, aarav, db):
+    _token, headers, student = aarav
+    sub_id = db.query(Subscription).filter(Subscription.student_id == student["id"]).one().id
+    today_lunch = _instance_id(db, sub_id, "2026-12-16", "lunch")
+
+    preview = client.get(f"/api/meal-instances/{today_lunch}/skip-preview", headers=headers)
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["allowed"] is True
+    assert body["credit_paise"] == 0
+    assert body["wallet_total_before_paise"] == 8100
+    assert body["wallet_total_after_paise"] == 8100
+
+    actual = client.post(f"/api/meal-instances/{today_lunch}/skip", headers=headers)
+    assert actual.status_code == 200
+    assert actual.json()["credit_paise"] == 0
+
+
+def test_skip_preview_past_delivered_meal_is_not_allowed(client, aarav, db):
+    _token, headers, student = aarav
+    sub_id = db.query(Subscription).filter(Subscription.student_id == student["id"]).one().id
+    yesterday_lunch = _instance_id(db, sub_id, "2026-12-15", "lunch")
+
+    preview = client.get(f"/api/meal-instances/{yesterday_lunch}/skip-preview", headers=headers)
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["allowed"] is False
+    assert body["reason"] == "SKIP_PAST_MEAL"
+    assert body["credit_paise"] == 0
+    assert body["wallet_total_before_paise"] == 8100
+    assert body["wallet_total_after_paise"] == 8100
+    db.expire_all()
+    assert db.get(MealInstance, yesterday_lunch).status == "delivered"
+
+
+def test_skip_preview_auth_and_ownership(client, aarav, db):
+    _token, headers, student = aarav
+    assert client.get("/api/meal-instances/1/skip-preview").status_code == 401
+    missing = client.get("/api/meal-instances/99999/skip-preview", headers=headers)
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "NOT_FOUND"
+    other = db.query(Subscription).filter(Subscription.student_id != student["id"]).first()
+    inst = (
+        db.query(MealInstance)
+        .join(SubscriptionItem, MealInstance.subscription_item_id == SubscriptionItem.id)
+        .filter(SubscriptionItem.subscription_id == other.id, MealInstance.status == "scheduled")
+        .first()
+    )
+    foreign = client.get(f"/api/meal-instances/{inst.id}/skip-preview", headers=headers)
+    assert foreign.status_code == 404
+
+
+def test_pause_preview_matches_pause_and_does_not_mutate(client, aarav, db):
+    _token, headers, student = aarav
+    sub_id = db.query(Subscription).filter(Subscription.student_id == student["id"]).one().id
+    payload = {"start_date": MONDAY, "days": 7}
+
+    preview = client.post(
+        f"/api/subscriptions/{sub_id}/pause-preview", json=payload, headers=headers
+    )
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["subscription_id"] == sub_id
+    assert body["allowed"] is True
+    assert body["reason"] == "ok"
+    assert body["start_date"] == MONDAY
+    assert body["end_date"] == "2026-12-27"
+    assert body["days_requested"] == 7
+    assert body["days_used_this_month"] == 0
+    assert body["days_after_this_month"] == 7
+    assert body["days_remaining_this_month"] == 7
+    assert body["max_pause_days_per_month"] == 7
+    assert body["meals_paused"] == 10
+    expected_credit = 5 * 8100 + 5 * 8550
+    assert body["credit_paise"] == expected_credit == 83250
+    assert body["wallet_total_before_paise"] == 8100
+    assert body["wallet_total_after_paise"] == 8100 + expected_credit
+
+    # preview must not mutate anything
+    db.expire_all()
+    assert db.get(Subscription, sub_id).wallet_credit_paise == 8100
+    assert db.query(PauseGrant).filter(PauseGrant.subscription_id == sub_id).count() == 0
+    assert (
+        db.query(MealInstance)
+        .join(SubscriptionItem, MealInstance.subscription_item_id == SubscriptionItem.id)
+        .filter(SubscriptionItem.subscription_id == sub_id, MealInstance.status == "paused")
+        .count()
+        == 0
+    )
+
+    actual = client.post(f"/api/subscriptions/{sub_id}/pause", json=payload, headers=headers)
+    assert actual.status_code == 200, actual.text
+    actual_body = actual.json()
+    assert actual_body["meals_paused"] == body["meals_paused"]
+    assert actual_body["credit_paise"] == body["credit_paise"]
+    assert actual_body["days_used_this_month"] == body["days_after_this_month"]
+
+    # next pause in the same calendar month exceeds the cumulative limit
+    after = client.post(
+        f"/api/subscriptions/{sub_id}/pause-preview",
+        json={"start_date": "2026-12-28", "days": 1},
+        headers=headers,
+    )
+    assert after.status_code == 200, after.text
+    after_body = after.json()
+    assert after_body["allowed"] is False
+    assert after_body["reason"] == "PAUSE_LIMIT_EXCEEDED"
+    assert after_body["days_used_this_month"] == 7
+    assert after_body["days_after_this_month"] == 7
+    assert after_body["days_remaining_this_month"] == 0
+    assert after_body["meals_paused"] == 0
+    assert after_body["credit_paise"] == 0
+    assert after_body["wallet_total_before_paise"] == 8100 + expected_credit
+    assert after_body["wallet_total_after_paise"] == 8100 + expected_credit
+
+
+def test_pause_preview_over_limit_and_remaining_allowance(client, aarav, db):
+    _token, headers, student = aarav
+    sub_id = db.query(Subscription).filter(Subscription.student_id == student["id"]).one().id
+
+    over = client.post(
+        f"/api/subscriptions/{sub_id}/pause-preview",
+        json={"start_date": MONDAY, "days": 8},
+        headers=headers,
+    )
+    assert over.status_code == 200, over.text
+    body = over.json()
+    assert body["allowed"] is False
+    assert body["reason"] == "PAUSE_LIMIT_EXCEEDED"
+    assert body["days_used_this_month"] == 0
+    assert body["days_after_this_month"] == 0
+    assert body["days_remaining_this_month"] == 7
+    assert body["meals_paused"] == 0
+    assert body["credit_paise"] == 0
+    assert body["wallet_total_before_paise"] == 8100
+    assert body["wallet_total_after_paise"] == 8100
+
+    # use 5 days, then the remaining allowance is 2 days
+    first = client.post(
+        f"/api/subscriptions/{sub_id}/pause",
+        json={"start_date": MONDAY, "days": 5},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    two_days = client.post(
+        f"/api/subscriptions/{sub_id}/pause-preview",
+        json={"start_date": "2026-12-28", "days": 2},
+        headers=headers,
+    )
+    assert two_days.status_code == 200
+    two = two_days.json()
+    assert two["allowed"] is True
+    assert two["days_used_this_month"] == 5
+    assert two["days_after_this_month"] == 7
+    assert two["days_remaining_this_month"] == 2
+    assert two["meals_paused"] == 4  # Mon+Tue lunch & dinner
+    assert two["credit_paise"] == 2 * (8100 + 8550)
+
+    three_days = client.post(
+        f"/api/subscriptions/{sub_id}/pause-preview",
+        json={"start_date": "2026-12-28", "days": 3},
+        headers=headers,
+    )
+    assert three_days.status_code == 200
+    three = three_days.json()
+    assert three["allowed"] is False
+    assert three["reason"] == "PAUSE_LIMIT_EXCEEDED"
+    assert three["days_used_this_month"] == 5
+    assert three["days_after_this_month"] == 5
+    assert three["days_remaining_this_month"] == 2
+    assert three["meals_paused"] == 0
+    assert three["credit_paise"] == 0
+
+
+def test_pause_preview_validation_auth_and_ownership(client, aarav, db):
+    _token, headers, student = aarav
+    sub_id = db.query(Subscription).filter(Subscription.student_id == student["id"]).one().id
+    assert (
+        client.post(f"/api/subscriptions/{sub_id}/pause-preview", json={"start_date": MONDAY, "days": 1}).status_code
+        == 401
+    )
+    bad_days = client.post(
+        f"/api/subscriptions/{sub_id}/pause-preview",
+        json={"start_date": MONDAY, "days": 0},
+        headers=headers,
+    )
+    assert bad_days.status_code == 422
+    assert bad_days.json()["error"]["code"] == "VALIDATION_ERROR"
+    other = db.query(Subscription).filter(Subscription.student_id != student["id"]).first()
+    foreign = client.post(
+        f"/api/subscriptions/{other.id}/pause-preview",
+        json={"start_date": MONDAY, "days": 2},
+        headers=headers,
+    )
+    assert foreign.status_code == 404
+    missing = client.post(
+        "/api/subscriptions/99999/pause-preview",
+        json={"start_date": MONDAY, "days": 2},
+        headers=headers,
+    )
+    assert missing.status_code == 404
 
 
 def _aarav_eligible_and_old_order_items(db, student_id: int) -> tuple[int, int]:

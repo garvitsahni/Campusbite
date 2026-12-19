@@ -96,6 +96,19 @@ class SkipOut(BaseModel):
     wallet_credit_paise: int
 
 
+class SkipPreviewOut(BaseModel):
+    instance_id: int
+    allowed: bool
+    reason: str
+    meal_name: str
+    meal_date: date
+    slot: str
+    provider_name: str
+    credit_paise: int
+    wallet_total_before_paise: int
+    wallet_total_after_paise: int
+
+
 class PauseRequest(BaseModel):
     start_date: date
     days: int = Field(ge=1)
@@ -108,3 +121,20 @@ class PauseOut(BaseModel):
     meals_paused: int
     credit_paise: int
     wallet_credit_paise: int
+
+
+class PausePreviewOut(BaseModel):
+    subscription_id: int
+    allowed: bool
+    reason: str
+    start_date: date
+    end_date: date
+    days_requested: int
+    days_used_this_month: int
+    days_after_this_month: int
+    days_remaining_this_month: int
+    max_pause_days_per_month: int
+    meals_paused: int
+    credit_paise: int
+    wallet_total_before_paise: int
+    wallet_total_after_paise: int

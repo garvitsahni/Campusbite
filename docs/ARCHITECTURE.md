@@ -67,7 +67,9 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | POST | /subscriptions/quote | pricing engine preview (no write) |
 | POST | /subscriptions | create |
 | GET | /subscriptions/me | with calendar |
+| GET | /meal-instances/{id}/skip-preview | read-only skip consequence from the skip engine (no write) |
 | POST | /meal-instances/{id}/skip | skip engine decides credit |
+| POST | /subscriptions/{id}/pause-preview | read-only pause consequence from the pause rules (no write) |
 | POST | /subscriptions/{id}/pause | pause engine |
 | GET | /drops?campus_id&status | list drops |
 | POST | /drops | create drop |
@@ -84,6 +86,13 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 
 Every AI response includes `"mode": "ai_assisted" | "rule_based"`. Every simulated flow response includes `"simulated": true`.
 Errors: `{ "error": { "code": "REVIEW_NOT_ELIGIBLE", "message": "..." } }` with proper HTTP status.
+
+### Subscription preview contract (Phase 5.2)
+The confirm sheets in My Mess must state the exact consequence before anything changes, so the frontend never computes credits or allowance itself. Both preview endpoints are read-only, require the student's bearer token, return 404 for a missing instance/subscription, and reuse the same decision helpers as the mutating endpoints:
+
+- `GET /meal-instances/{id}/skip-preview` → `SkipPreviewOut {instance_id, allowed, reason, meal_name, meal_date, slot, provider_name, credit_paise, wallet_total_before_paise, wallet_total_after_paise}`. A meal that is already delivered or past its meal time returns HTTP 200 with `allowed=false`, `reason="SKIP_PAST_MEAL"`, `credit_paise=0` and unchanged wallet totals. Skipping after the cutoff but before the meal time is allowed with `credit_paise=0`.
+- `POST /subscriptions/{id}/pause-preview` with `PauseRequest {start_date, days}` → `PausePreviewOut {subscription_id, allowed, reason, start_date, end_date, days_requested, days_used_this_month, days_after_this_month, days_remaining_this_month, max_pause_days_per_month, meals_paused, credit_paise, wallet_total_before_paise, wallet_total_after_paise}`. Going over the monthly allowance returns HTTP 200 with `allowed=false`, `reason="PAUSE_LIMIT_EXCEEDED"`, `meals_paused=0`, `credit_paise=0` and unchanged wallet totals while still reporting days used/remaining. A pause with zero scheduled meals in the window is allowed and credits 0.
+- `wallet_total_*_paise` is the sum of `Subscription.wallet_credit_paise` across all of the student's subscriptions, matching the wallet total in `GET /subscriptions/me`.
 
 ## 5. Business rules (engines) — each needs unit tests
 

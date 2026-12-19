@@ -3,25 +3,25 @@ import { Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import DiscoverPage from "./pages/DiscoverPage";
 import HomePage from "./pages/HomePage";
+import MyMessPage from "./pages/MyMessPage";
 import OnboardingPage from "./pages/OnboardingPage";
+import PlanBuilderPage from "./pages/PlanBuilderPage";
 import ProviderDetailPage from "./pages/ProviderDetailPage";
 import {
   DropDetailPage,
   DropsPage,
   FitFuelPage,
   MorePage,
-  MyMessPage,
   NotFoundPage,
   OpsPage,
-  PlanBuilderPage,
   ReviewComposerPage,
 } from "./pages/Stubs";
 import StyleguidePage from "./pages/StyleguidePage";
 
 /**
  * Route table for every page in the DESIGN_SYSTEM.md inventory. Onboarding,
- * Home, Discover and Provider detail are live from Phase 5.1; the rest get
- * their real content in Phase 5+.
+ * Home, Discover, Provider detail and Virtual Mess are live from Phase 5;
+ * the remaining screens get their real content in later phases.
  */
 export default function App() {
   return (
