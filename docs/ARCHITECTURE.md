@@ -60,9 +60,10 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | GET | /campuses | list campuses |
 | POST | /auth/verify-email | simulated verification → returns student token (JWT-lite or session id) |
 | POST | /students | create profile from onboarding |
-| GET | /providers?campus_id&diet&max_price | discover |
+| GET | /providers?campus_id&diet&max_price&min_protein | discover |
 | GET | /providers/{id} | detail + aggregate rating + summary |
 | GET | /meals?provider_id&diet&max_price&min_protein | meals |
+| GET | /recommendations?campus_id&diet&limit | ranked "Recommended for you" meals (engines/rank.py) |
 | POST | /subscriptions/quote | pricing engine preview (no write) |
 | POST | /subscriptions | create |
 | GET | /subscriptions/me | with calendar |
@@ -123,6 +124,7 @@ Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rej
 
 ### 5.5 Recommendation ranking (`engines/rank.py`)
 - Deterministic score for "Recommended for you": `0.4×value_score + 0.3×rating_score + 0.2×protein_score + 0.1×budget_fit`, each normalised 0–1 within the campus candidate set, weights in config
+- `GET /recommendations` narrows the campus candidate set by optional `diet` before normalising, so a student's profile diet only ranks meals they eat; scores stay deterministic for the same candidate set and fail closed (`NOT_FOUND` for an unknown campus, `VALIDATION_ERROR` for bad params)
 - The AI layer may only EXPLAIN the top result from these numbers; it cannot change the ranking
 
 ## 6. AI layer rules

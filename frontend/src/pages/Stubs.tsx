@@ -1,7 +1,12 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { Button } from "../components/Button";
 import { Card } from "../components/Card";
+import { DietDot } from "../components/DietDot";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { DIET_LABEL } from "../lib/catalog";
+import { formatPaise } from "../lib/format";
+import { useSession } from "../lib/session";
 
 interface StubPageProps {
   eyebrow: string;
@@ -10,7 +15,7 @@ interface StubPageProps {
   phase: string;
 }
 
-/** Temporary placeholder for a page in the Phase 4 inventory. No mock data. */
+/** Temporary placeholder for pages that ship in a later phase. No mock data. */
 function StubPage({ eyebrow, title, description, phase }: StubPageProps) {
   return (
     <section className="space-y-4">
@@ -30,69 +35,6 @@ function StubPage({ eyebrow, title, description, phase }: StubPageProps) {
         <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
       </Card>
     </section>
-  );
-}
-
-export function HomePage() {
-  return (
-    <StubPage
-      eyebrow="CampusBite"
-      title="Home"
-      description="Campus-specific recommended meals, wallet credit and today's mess meals will be built here using the deterministic ranking endpoint."
-      phase="Phase 5.1"
-    />
-  );
-}
-
-export function OnboardingPage() {
-  return (
-    <section className="space-y-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Get started</p>
-        <h1 className="mt-1 font-display text-[32px] font-semibold leading-tight text-text">
-          Onboarding
-        </h1>
-      </div>
-      <Card raised>
-        <p className="text-sm font-medium text-text">Three steps · Phase 5.1</p>
-        <ol className="mt-3 space-y-2 text-sm text-muted">
-          <li>
-            <span className="font-medium text-text">1. Pick your campus</span> from the seeded list.
-          </li>
-          <li>
-            <span className="font-medium text-text">2. Verify your college email</span> — simulated;
-            other domains are rejected with a clear message.
-          </li>
-          <li>
-            <span className="font-medium text-text">3. Set diet, budget and protein goal</span> to
-            personalise your campus experience.
-          </li>
-        </ol>
-      </Card>
-    </section>
-  );
-}
-
-export function DiscoverPage() {
-  return (
-    <StubPage
-      eyebrow="Campus-aware"
-      title="Discover"
-      description="Providers serving your campus with Bayesian ratings, review counts, price ranges, diet tags and distance, plus filters for diet, max price and min protein."
-      phase="Phase 5.1"
-    />
-  );
-}
-
-export function ProviderDetailPage() {
-  const { providerId } = useParams();
-  return (
-    <StubPage
-      eyebrow={`Provider #${providerId ?? "—"}`}
-      title="Provider detail"
-      description="Meal list with diet tags and nutrition source labels, verified student reviews (published only), rating badge and an AI-written summary with a deterministic fallback."
-      phase="Phase 5.4"
-    />
   );
 }
 
@@ -181,13 +123,67 @@ const MORE_LINKS = [
   { to: "/styleguide", label: "Styleguide", note: "Temporary component review page" },
 ];
 
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return `${parts[0][0]}${parts.length > 1 ? parts[parts.length - 1][0] : ""}`.toUpperCase();
+}
+
 export function MorePage() {
+  const { student, signOut } = useSession();
+  const navigate = useNavigate();
+
+  function handleStartOver() {
+    signOut();
+    navigate("/onboarding");
+  }
+
   return (
     <section className="space-y-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">CampusBite</p>
         <h1 className="mt-1 font-display text-[32px] font-semibold leading-tight text-text">More</h1>
       </div>
+
+      {student && (
+        <Card raised className="space-y-3">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-lg font-semibold text-text"
+            >
+              {initialsOf(student.name)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-medium text-text">{student.name}</p>
+              <p className="truncate text-xs text-muted">{student.email}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
+              <DietDot diet={student.diet} size="sm" />
+              {DIET_LABEL[student.diet]}
+            </span>
+            <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
+              <span className="text-muted">Budget</span>
+              <span className="num font-semibold">
+                {formatPaise(student.monthly_budget_paise)}/mo
+              </span>
+            </span>
+            {student.protein_goal_g !== null && (
+              <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
+                <span className="text-muted">Protein goal</span>
+                <span className="num font-semibold">{student.protein_goal_g} g/day</span>
+              </span>
+            )}
+          </div>
+
+          <Button variant="secondary" size="sm" onClick={handleStartOver}>
+            Sign out &amp; start over
+          </Button>
+        </Card>
+      )}
 
       <Card className="flex items-center justify-between gap-3">
         <div>

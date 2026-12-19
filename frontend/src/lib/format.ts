@@ -37,6 +37,12 @@ export function formatProteinPerRupee(value: number): string {
   return `${value.toFixed(2)} g/₹`;
 }
 
+/** Seeded walking distance to campus, e.g. 350 -> "350 m", 1200 -> "1.2 km". */
+export function formatDistance(distanceM: number): string {
+  if (distanceM < 1000) return `${distanceM} m`;
+  return `${(distanceM / 1000).toFixed(1)} km`;
+}
+
 /** Basis points to a friendly percent: 1000 -> "10%", 500 -> "5%". */
 export function formatBps(bps: number): string {
   const percent = bps / 100;

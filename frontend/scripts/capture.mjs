@@ -1,10 +1,12 @@
 /**
- * Captures mobile screenshots (390px wide) with headless Chrome via
- * playwright-core. Usage:
+ * Captures screenshots at 390px (mobile) and 1280px (desktop) with headless
+ * Chrome via playwright-core. Usage:
  *   npm run build && npm run preview -- --port 4173
  *   node scripts/capture.mjs
  *
- * Override with BASE_URL, CHROME_PATH and SHOTS (comma-separated "name:path:theme").
+ * Requires the backend on http://localhost:8000 for the live API data and the
+ * seeded demo student session. Override with BASE_URL, CHROME_PATH and SHOTS
+ * (comma-separated "name:route:theme[:width]"). Screenshots go to docs/screens/.
  */
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -18,53 +20,196 @@ const baseUrl = (process.env.BASE_URL ?? "http://localhost:4173").replace(/\/$/,
 const executablePath =
   process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
+const DEMO_EMAIL = "aarav@dronacharya.edu.example";
+const MOBILE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 900 };
+
 const defaultShots = [
-  { name: "styleguide-light", route: "/styleguide", theme: "light" },
-  { name: "styleguide-dark", route: "/styleguide", theme: "dark" },
-  { name: "styleguide-confirm-light", route: "/styleguide?sheet=1", theme: "light" },
-  { name: "styleguide-confirm-dark", route: "/styleguide?sheet=1", theme: "dark" },
-  { name: "home-light", route: "/", theme: "light" },
-  { name: "discover-light", route: "/discover", theme: "light" },
+  // Onboarding (no session)
+  { name: "onboarding-step1-390-light", route: "/onboarding", ...MOBILE, theme: "light" },
+  { name: "onboarding-step1-1280-light", route: "/onboarding", ...DESKTOP, theme: "light" },
+  { name: "onboarding-rejected-390-light", route: "/onboarding", ...MOBILE, theme: "light", action: "onboarding-rejected" },
+  { name: "onboarding-profile-390-light", route: "/onboarding", ...MOBILE, theme: "light", action: "onboarding-profile" },
+  { name: "onboarding-ready-390-light", route: "/onboarding", ...MOBILE, theme: "light", action: "onboarding-existing" },
+  // Home (seeded demo student session)
+  { name: "home-390-light", route: "/", ...MOBILE, theme: "light", auth: true },
+  { name: "home-390-dark", route: "/", ...MOBILE, theme: "dark", auth: true },
+  { name: "home-1280-light", route: "/", ...DESKTOP, theme: "light", auth: true },
+  { name: "home-error-390-light", route: "/", ...MOBILE, theme: "light", auth: true, offline: true },
+  // Discover
+  { name: "discover-390-light", route: "/discover", ...MOBILE, theme: "light", auth: true },
+  { name: "discover-1280-light", route: "/discover", ...DESKTOP, theme: "light", auth: true },
+  { name: "discover-campus2-390-light", route: "/discover", ...MOBILE, theme: "light", auth: { campusId: 2, email: "meera@dit.edu.example" } },
+  { name: "discover-filters-390-light", route: "/discover", ...MOBILE, theme: "light", auth: true, action: "discover-filters" },
+  { name: "discover-empty-390-light", route: "/discover", ...MOBILE, theme: "light", auth: true, action: "discover-empty" },
+  { name: "discover-error-390-light", route: "/discover", ...MOBILE, theme: "light", auth: true, offline: true },
+  // Provider detail
+  { name: "provider-390-light", route: "/providers/3", ...MOBILE, theme: "light", auth: true },
+  { name: "provider-new-390-light", route: "/providers/8", ...MOBILE, theme: "light", auth: true },
+  { name: "provider-1280-light", route: "/providers/3", ...DESKTOP, theme: "light", auth: true },
+  // Existing styleguide regression shots
+  { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
+  { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
+  { name: "styleguide-confirm-light", route: "/styleguide?sheet=1", ...MOBILE, theme: "light" },
+  { name: "styleguide-confirm-dark", route: "/styleguide?sheet=1", ...MOBILE, theme: "dark" },
 ];
 
 const shots = process.env.SHOTS
   ? process.env.SHOTS.split(",").map((entry) => {
-      const [name, route, theme] = entry.split(":");
-      return { name, route, theme: theme ?? "light" };
+      const [name, route, theme, width] = entry.split(":");
+      return {
+        name,
+        route,
+        theme: theme ?? "light",
+        ...(Number(width) === 1280 ? DESKTOP : MOBILE),
+      };
     })
   : defaultShots;
+
+/** Fetch a real session token for a seeded student through the preview proxy. */
+async function fetchSession(campusId, email) {
+  const response = await fetch(`${baseUrl}/api/auth/verify-email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ campus_id: campusId, email }),
+  });
+  if (!response.ok) {
+    throw new Error(`Login failed for ${email} (${response.status}). Is the backend running on :8000?`);
+  }
+  const body = await response.json();
+  if (!body.token || !body.student) {
+    throw new Error(`Login for ${email} did not return a token/student — is the database seeded?`);
+  }
+  return { token: body.token, student: body.student };
+}
+
+const actions = {
+  async "onboarding-rejected"(page) {
+    await page.getByRole("button", { name: /Dronacharya College of Engineering/ }).click();
+    await page.getByRole("button", { name: /Continue to email/i }).click();
+    await page.getByLabel("College email").fill("aarav@gmail.com");
+    await page.getByRole("button", { name: /Verify email/i }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: /Campus-verified students only/i })
+      .waitFor();
+  },
+  async "onboarding-profile"(page) {
+    await page.getByRole("button", { name: /Dronacharya College of Engineering/ }).click();
+    await page.getByRole("button", { name: /Continue to email/i }).click();
+    await page.getByLabel("College email").fill("riya@dronacharya.edu.example");
+    await page.getByRole("button", { name: /Verify email/i }).click();
+    await page.getByLabel("Full name").waitFor();
+    await page.getByLabel("Full name").fill("Riya Verma");
+    await page.getByRole("button", { name: "Veg", exact: true }).click();
+    await page.getByLabel(/Monthly food budget/).fill("4500");
+    await page.getByLabel(/Daily protein goal/).fill("90");
+  },
+  async "onboarding-existing"(page) {
+    await page.getByRole("button", { name: /Dronacharya College of Engineering/ }).click();
+    await page.getByRole("button", { name: /Continue to email/i }).click();
+    await page.getByLabel("College email").fill(DEMO_EMAIL);
+    await page.getByRole("button", { name: /Verify email/i }).click();
+    await page.getByRole("button", { name: /Enter CampusBite/i }).waitFor();
+  },
+  async "discover-filters"(page) {
+    await page.getByRole("button", { name: "Veg", exact: true }).click();
+    await page.getByLabel(/Max price/).fill("80");
+    await page.getByLabel(/Min protein/).fill("30");
+    await page.getByText(/kitchens? match your filters/i).waitFor();
+    await page.getByText("Updating…").waitFor({ state: "detached" }).catch(() => undefined);
+    await page.waitForTimeout(450);
+  },
+  async "discover-empty"(page) {
+    await page.getByLabel(/Min protein/).fill("60");
+    await page.getByText("No kitchens match these filters").waitFor();
+    await page.waitForTimeout(450);
+  },
+};
 
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch({ executablePath, headless: true });
 
+const sessionCache = new Map();
+async function ensureSession(auth) {
+  const { campusId, email } =
+    auth === true ? { campusId: 1, email: DEMO_EMAIL } : auth;
+  const key = `${campusId}:${email}`;
+  if (!sessionCache.has(key)) sessionCache.set(key, await fetchSession(campusId, email));
+  return sessionCache.get(key);
+}
+
 for (const shot of shots) {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: shot.width, height: shot.height },
     deviceScaleFactor: 1,
     colorScheme: shot.theme,
   });
-  await context.addInitScript((theme) => {
-    try {
-      localStorage.setItem("cb-theme", theme);
-    } catch {
-      /* ignore */
-    }
-  }, shot.theme);
+
+  const session = shot.auth ? await ensureSession(shot.auth) : null;
+  await context.addInitScript(
+    ({ theme, session }) => {
+      try {
+        localStorage.setItem("cb-theme", theme);
+        if (session) {
+          localStorage.setItem("cb_token", session.token);
+          localStorage.setItem("cb_student", JSON.stringify(session.student));
+        }
+      } catch {
+        /* ignore */
+      }
+    },
+    { theme: shot.theme, session },
+  );
+
   const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  if (shot.offline) {
+    await page.route("**/api/**", (route) => route.abort());
+  }
+
   await page.goto(`${baseUrl}${shot.route}`, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
+
+  if (shot.action) {
+    const run = actions[shot.action];
+    if (!run) throw new Error(`Unknown capture action: ${shot.action}`);
+    await run(page);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+  }
+  if (shot.offline) {
+    await page.getByText(/Couldn't load/i).first().waitFor();
+  }
+
   await page
     .waitForFunction(() => Array.from(document.images).every((img) => img.complete))
     .catch(() => undefined);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(300);
+
+  // Full-page screenshots draw fixed elements once at the first viewport. Pin the
+  // mobile tab bar to the document bottom for the capture so it never sits on
+  // top of content mid-page; in the live app it stays fixed to the viewport.
+  await page.addStyleTag({
+    content:
+      'html { position: relative; } nav[aria-label="Bottom navigation"] { position: absolute !important; }',
+  });
+
   const file = path.join(outDir, `${shot.name}.png`);
   await page.screenshot({ path: file, fullPage: true });
   const size = await page.evaluate(() => ({
     width: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
     height: document.documentElement.scrollHeight,
     theme: document.documentElement.dataset.theme ?? "system",
   }));
-  console.log(`saved ${path.relative(process.cwd(), file)} (${size.width}x${size.height}, theme=${size.theme})`);
+  const overflow = size.scrollWidth - size.width;
+  console.log(
+    `saved ${path.relative(process.cwd(), file)} (${size.width}x${size.height}, theme=${size.theme}, overflow=${overflow})`,
+  );
+  if (overflow > 0) {
+    console.error(`HORIZONTAL OVERFLOW on ${shot.name}: scrollWidth ${size.scrollWidth} > ${size.width}`);
+    process.exitCode = 1;
+  }
   await context.close();
 }
 

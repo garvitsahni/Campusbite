@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
+from sqlalchemy import select
+
+from app.config import get_settings
+from app.models import ProviderCampus
+
 AARAV_EMAIL = "aarav@dronacharya.edu.example"
 
 
@@ -176,6 +182,124 @@ def test_provider_detail_matches_list_rating_and_404(client):
     assert body["campus_ids"] == [1, 2, 3]
     assert body["seed_note"]
     assert client.get("/api/providers/9999").status_code == 404
+
+
+def test_providers_min_protein_filter(client):
+    providers = client.get(
+        "/api/providers", params={"campus_id": 1, "min_protein": 36}
+    ).json()
+    assert providers
+    listed_ids = {p["id"] for p in providers}
+    all_campus = client.get("/api/providers", params={"campus_id": 1}).json()
+    assert len(providers) < len(all_campus)
+    for provider in all_campus:
+        qualifying = client.get(
+            "/api/meals", params={"provider_id": provider["id"], "min_protein": 36}
+        ).json()
+        assert (provider["id"] in listed_ids) == bool(qualifying)
+    for provider in providers:
+        qualifying = client.get(
+            "/api/meals", params={"provider_id": provider["id"], "min_protein": 36}
+        ).json()
+        # price range reflects only the meals that match the filter
+        assert provider["price_min_paise"] == min(m["price_paise"] for m in qualifying)
+        assert provider["price_max_paise"] == max(m["price_paise"] for m in qualifying)
+    assert (
+        client.get("/api/providers", params={"campus_id": 1, "min_protein": 999}).json()
+        == []
+    )
+    bad = client.get("/api/providers", params={"min_protein": -1})
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_recommendations_match_rank_engine_and_respect_limit(client, db):
+    response = client.get("/api/recommendations", params={"campus_id": 1, "limit": 20})
+    assert response.status_code == 200
+    items = response.json()
+    assert len(items) == 20
+
+    weights = get_settings().rank_weights
+    campus_providers = set(
+        db.scalars(
+            select(ProviderCampus.provider_id).where(ProviderCampus.campus_id == 1)
+        ).all()
+    )
+    scores = []
+    for item in items:
+        assert set(item) == {
+            "meal",
+            "provider_name",
+            "score",
+            "value_score",
+            "rating_score",
+            "protein_score",
+            "budget_fit",
+        }
+        assert item["meal"]["provider_id"] in campus_providers
+        expected = (
+            weights["value"] * item["value_score"]
+            + weights["rating"] * item["rating_score"]
+            + weights["protein"] * item["protein_score"]
+            + weights["budget_fit"] * item["budget_fit"]
+        )
+        assert item["score"] == pytest.approx(expected)
+        assert 0.0 <= item["score"] <= 1.0
+        scores.append(item["score"])
+    assert scores == sorted(scores, reverse=True)
+
+    # Deterministic order: ties broken by meal id ascending.
+    keys = [(-item["score"], item["meal"]["id"]) for item in items]
+    assert keys == sorted(keys)
+
+    limited = client.get(
+        "/api/recommendations", params={"campus_id": 1, "limit": 4}
+    ).json()
+    assert [item["meal"]["id"] for item in limited] == [
+        item["meal"]["id"] for item in items[:4]
+    ]
+    default = client.get("/api/recommendations", params={"campus_id": 1}).json()
+    assert len(default) == 6
+
+
+def test_recommendations_diet_filter_campus_and_validation(client):
+    veg = client.get(
+        "/api/recommendations", params={"campus_id": 1, "diet": "veg", "limit": 8}
+    ).json()
+    assert veg
+    assert all(item["meal"]["diet"] == "veg" for item in veg)
+    assert [item["score"] for item in veg] == sorted(
+        [item["score"] for item in veg], reverse=True
+    )
+
+    pune = client.get("/api/recommendations", params={"campus_id": 2}).json()
+    assert pune
+    assert {item["provider_name"] for item in pune} <= {
+        "Maa Ka Tiffin Co.",
+        "Annapurna Mess & Tiffin",
+        "Deccan Dabba Co.",
+        "Pune Platter Cloud Kitchen",
+    }
+
+    missing = client.get("/api/recommendations", params={"campus_id": 999})
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "NOT_FOUND"
+
+    no_campus = client.get("/api/recommendations")
+    assert no_campus.status_code == 422
+    assert no_campus.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    bad_limit = client.get(
+        "/api/recommendations", params={"campus_id": 1, "limit": 0}
+    )
+    assert bad_limit.status_code == 422
+    fs = client.get("/api/recommendations", params={"campus_id": 1, "limit": 21})
+    assert fs.status_code == 422
+    bad_diet = client.get(
+        "/api/recommendations", params={"campus_id": 1, "diet": "fish"}
+    )
+    assert bad_diet.status_code == 422
+    assert bad_diet.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_meals_by_provider_and_filters(client):

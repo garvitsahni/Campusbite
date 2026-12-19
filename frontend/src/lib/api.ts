@@ -138,6 +138,23 @@ export interface ProviderListParams {
   campus_id?: number;
   diet?: Diet;
   max_price?: number;
+  min_protein?: number;
+}
+
+export interface RecommendationItem {
+  meal: Meal;
+  provider_name: string;
+  score: number;
+  value_score: number;
+  rating_score: number;
+  protein_score: number;
+  budget_fit: number;
+}
+
+export interface RecommendationParams {
+  campus_id: number;
+  diet?: Diet;
+  limit?: number;
 }
 
 export interface MealListParams {
@@ -567,6 +584,14 @@ export const api = {
     request<ProviderDetail>(`/providers/${providerId}`, { signal }),
   getMeals: (params: MealListParams = {}, signal?: AbortSignal) =>
     request<Meal[]>("/meals", {
+      query: { ...params },
+      signal,
+    }),
+  getRecommendations: (
+    params: RecommendationParams,
+    signal?: AbortSignal,
+  ) =>
+    request<RecommendationItem[]>("/recommendations", {
       query: { ...params },
       signal,
     }),

@@ -42,6 +42,7 @@ Dark mode via `prefers-color-scheme` plus a manual toggle. All text/background p
 - `EmptyState`, `Skeleton`, `ErrorState` (every data view must implement all three + loading)
 - `QRCard` (client-side QR, for drop collection)
 - `Button`, `TextField`, `ConfirmSheet`, `ThemeToggle` (shared interaction pieces used by the rules above)
+- `LinkButton` (router link styled as Button), `ProviderCard` (campus kitchen summary with rating, diet tags, price range and meal count), `MealCard` (menu item: price, diet, nutrition + source label)
 
 ## Interaction rules
 - Every list has loading skeleton, empty state, error state with retry

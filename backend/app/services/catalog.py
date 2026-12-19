@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import NOT_FOUND, AppError
 from app.engines import fitfuel as fitfuel_engine
+from app.engines import rank as rank_engine
 from app.engines import reviews as review_engine
 from app.models import (
     Campus,
@@ -26,6 +27,7 @@ from app.schemas.catalog import (
     ProviderDetailOut,
     ProviderOut,
     RatingOut,
+    RecommendationItemOut,
 )
 
 
@@ -124,6 +126,7 @@ def list_providers(
     campus_id: int | None = None,
     diet: str | None = None,
     max_price: int | None = None,
+    min_protein: int | None = None,
 ) -> list[ProviderOut]:
     providers = list(db.scalars(select(Provider).order_by(Provider.id)))
     if campus_id is not None:
@@ -154,10 +157,15 @@ def list_providers(
             for m in meals
             if (diet is None or m.diet == diet)
             and (max_price is None or m.price_paise <= max_price)
+            and (
+                min_protein is None
+                or (m.protein_g is not None and m.protein_g >= min_protein)
+            )
         ]
-        if (diet is not None or max_price is not None) and not matching:
+        has_filters = diet is not None or max_price is not None or min_protein is not None
+        if has_filters and not matching:
             continue
-        price_pool = matching if (diet is not None or max_price is not None) else meals
+        price_pool = matching if has_filters else meals
         prices = [m.price_paise for m in price_pool] or [0]
         out.append(
             ProviderOut(
@@ -230,6 +238,69 @@ def list_meals(
     if slot is not None:
         stmt = stmt.where(Meal.slot == slot)
     return [MealOut.model_validate(m) for m in db.scalars(stmt.order_by(Meal.id))]
+
+
+# --- recommendations (rank engine owns the scoring) ---
+
+
+def recommendations(
+    db: Session,
+    campus_id: int,
+    diet: str | None = None,
+    limit: int = 6,
+) -> list[RecommendationItemOut]:
+    campus = db.get(Campus, campus_id)
+    if campus is None:
+        raise AppError(NOT_FOUND, "Campus not found.", 404)
+    provider_ids = sorted(
+        db.scalars(
+            select(ProviderCampus.provider_id).where(
+                ProviderCampus.campus_id == campus_id
+            )
+        ).all()
+    )
+    if not provider_ids:
+        return []
+    ratings = _provider_ratings(db, provider_ids)
+    rows = db.execute(
+        select(Meal, Provider.name)
+        .join(Provider, Meal.provider_id == Provider.id)
+        .where(Meal.provider_id.in_(provider_ids))
+        .order_by(Meal.id)
+    ).all()
+    candidates: list[rank_engine.RankCandidate] = []
+    meal_by_id: dict[int, Meal] = {}
+    provider_names: dict[int, str] = {}
+    for meal, provider_name in rows:
+        if diet is not None and meal.diet != diet:
+            continue
+        rating = ratings[meal.provider_id]
+        candidates.append(
+            rank_engine.RankCandidate(
+                meal_id=meal.id,
+                price_paise=meal.price_paise,
+                protein_g=meal.protein_g,
+                provider_rating=None if rating.is_new else rating.score,
+            )
+        )
+        meal_by_id[meal.id] = meal
+        provider_names[meal.provider_id] = provider_name
+    ranked = rank_engine.rank_recommendations(candidates)
+    out: list[RecommendationItemOut] = []
+    for rec in ranked[:limit]:
+        meal = meal_by_id[rec.meal_id]
+        out.append(
+            RecommendationItemOut(
+                meal=MealOut.model_validate(meal),
+                provider_name=provider_names[meal.provider_id],
+                score=rec.score,
+                value_score=rec.value_score,
+                rating_score=rec.rating_score,
+                protein_score=rec.protein_score,
+                budget_fit=rec.budget_fit,
+            )
+        )
+    return out
 
 
 # --- FitFuel ---

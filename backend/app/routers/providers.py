@@ -13,9 +13,16 @@ def list_providers(
     campus_id: int | None = Query(default=None),
     diet: str | None = Query(default=None, pattern="^(veg|egg|nonveg)$"),
     max_price: int | None = Query(default=None, ge=0),
+    min_protein: int | None = Query(default=None, ge=0),
     db: Session = Depends(get_db),
 ) -> list[ProviderOut]:
-    return catalog_service.list_providers(db, campus_id=campus_id, diet=diet, max_price=max_price)
+    return catalog_service.list_providers(
+        db,
+        campus_id=campus_id,
+        diet=diet,
+        max_price=max_price,
+        min_protein=min_protein,
+    )
 
 
 @router.get("/{provider_id}", response_model=ProviderDetailOut)
