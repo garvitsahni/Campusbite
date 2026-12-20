@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { AiModeBadge } from "../components/AiModeBadge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Chip } from "../components/Chip";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
-import { ArrowLeftIcon, MapPinIcon } from "../components/Icons";
+import { ArrowLeftIcon, MapPinIcon, SparkIcon } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
 import { MealCard } from "../components/MealCard";
 import { RatingBadge } from "../components/RatingBadge";
@@ -265,6 +266,10 @@ function ProviderReviews({
     queryKey: ["reviews", "provider", providerId],
     queryFn: ({ signal }) => api.getReviews({ provider_id: providerId }, signal),
   });
+  const summaryQuery = useQuery({
+    queryKey: ["ai-summary", providerId],
+    queryFn: ({ signal }) => api.aiSummary(providerId, signal),
+  });
 
   const reviews = reviewsQuery.data?.reviews ?? [];
   const visible = showAll ? reviews : reviews.slice(0, VISIBLE_REVIEWS);
@@ -302,6 +307,40 @@ function ProviderReviews({
             {pluralize(reviews.length, "published review")}
           </p>
         )}
+      </Card>
+
+      <Card className="space-y-2.5" aria-labelledby="ai-summary-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            id="ai-summary-heading"
+            className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-text"
+          >
+            <SparkIcon className="h-4 w-4 text-primary" />
+            Review summary
+          </h3>
+          {summaryQuery.data && <AiModeBadge mode={summaryQuery.data.mode} />}
+        </div>
+        {summaryQuery.isPending ? (
+          <div className="space-y-2" role="status" aria-label="Loading review summary" aria-busy="true">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+        ) : summaryQuery.isError ? (
+          <ErrorState
+            title="Couldn't load the review summary"
+            message={describeError(summaryQuery.error)}
+            code={errorCode(summaryQuery.error)}
+            onRetry={() => void summaryQuery.refetch()}
+            className="px-4 py-4"
+          />
+        ) : summaryQuery.data ? (
+          <>
+            <p className="text-sm leading-relaxed text-text">{summaryQuery.data.summary}</p>
+            <p className="text-xs leading-relaxed text-muted">
+              Written only from published reviews ({pluralize(summaryQuery.data.review_count, "review")}). Held food-safety reports are never included.
+            </p>
+          </>
+        ) : null}
       </Card>
 
       {reviewsQuery.isPending ? (

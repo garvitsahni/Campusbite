@@ -95,6 +95,15 @@ const defaultShots = [
   { name: "fitfuel-null-ratio-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-null-ratio" },
   { name: "fitfuel-empty-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-empty" },
   { name: "fitfuel-error-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, offline: true },
+  // Phase 6 AI layer (read-only; no GEMINI_API_KEY -> rule-based mode)
+  { name: "provider-ai-summary-390-light", route: "/providers/3", ...MOBILE, theme: "light", auth: true, action: "ai-summary", viewportOnly: true },
+  { name: "provider-ai-summary-1280-light", route: "/providers/3", ...DESKTOP, theme: "light", auth: true, action: "ai-summary", viewportOnly: true },
+  { name: "home-ai-explain-390-light", route: "/", ...MOBILE, theme: "light", auth: true, action: "ai-explain", viewportOnly: true },
+  { name: "home-ai-explain-1280-light", route: "/", ...DESKTOP, theme: "light", auth: true, action: "ai-explain", viewportOnly: true },
+  { name: "fitfuel-nl-search-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-search" },
+  { name: "fitfuel-nl-search-1280-light", route: "/fitfuel", ...DESKTOP, theme: "light", auth: true, action: "fitfuel-nl-search" },
+  { name: "fitfuel-nl-empty-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-empty" },
+  { name: "fitfuel-nl-error-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-error" },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -278,6 +287,43 @@ const actions = {
     await page.getByLabel(/Min protein/).fill("60");
     await page.getByText("No meals match these filters").waitFor();
     await page.waitForTimeout(450);
+  },
+  async "ai-summary"(page) {
+    await page.getByText("Rule-based", { exact: true }).waitFor();
+    await page
+      .locator('[aria-labelledby="ai-summary-heading"]')
+      .evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(250);
+  },
+  async "ai-explain"(page) {
+    await page.getByRole("button", { name: "Why this meal?" }).click();
+    await page.getByText("Rule-based", { exact: true }).waitFor();
+    await page
+      .getByText("Why this meal?", { exact: true })
+      .evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(250);
+  },
+  async "fitfuel-nl-search"(page) {
+    await page.getByLabel("Natural-language search").fill("high protein veg under 120");
+    await page.getByRole("button", { name: "Search meals" }).click();
+    await page.getByRole("group", { name: "Parsed filters" }).waitFor();
+    await page.getByText("Rule-based", { exact: true }).waitFor();
+    await page.getByText("At least 25 g protein", { exact: true }).waitFor();
+    await page.waitForTimeout(450);
+  },
+  async "fitfuel-nl-empty"(page) {
+    await page.getByLabel("Natural-language search").fill("veg under 10");
+    await page.getByRole("button", { name: "Search meals" }).click();
+    await page.getByText("No meals match this search").waitFor();
+    await page.getByText("Rule-based", { exact: true }).waitFor();
+    await page.waitForTimeout(300);
+  },
+  async "fitfuel-nl-error"(page) {
+    await page.route("**/api/ai/search", (route) => route.abort());
+    await page.getByLabel("Natural-language search").fill("high protein veg under 120");
+    await page.getByRole("button", { name: "Search meals" }).click();
+    await page.getByRole("alert").waitFor();
+    await page.waitForTimeout(300);
   },
 };
 

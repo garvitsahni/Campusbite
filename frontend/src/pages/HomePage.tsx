@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 
+import { AiModeBadge } from "../components/AiModeBadge";
+import { Button } from "../components/Button";
+import { Card } from "../components/Card";
 import { DietDot } from "../components/DietDot";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -17,6 +20,7 @@ import { Skeleton } from "../components/Skeleton";
 import { SourceBadge } from "../components/SourceBadge";
 import {
   api,
+  type Diet,
   type Provider,
   type RecommendationItem,
   type Student,
@@ -55,58 +59,129 @@ function ProfilePill({ children }: { children: ReactNode }) {
   );
 }
 
-function FeaturedRecommendation({ item }: { item: RecommendationItem }) {
+function FeaturedRecommendation({
+  item,
+  campusId,
+  diet,
+}: {
+  item: RecommendationItem;
+  campusId: number;
+  diet: Diet;
+}) {
   const { meal } = item;
+  const [showReason, setShowReason] = useState(false);
+  const explainQuery = useQuery({
+    queryKey: ["ai-explain", meal.id, campusId, diet],
+    queryFn: ({ signal }) =>
+      api.aiExplain(meal.id, { campus_id: campusId, diet }, signal),
+    enabled: showReason,
+  });
+
   return (
-    <Link
-      to={`/providers/${meal.provider_id}`}
-      className="group block rounded-card border border-primary/35 bg-surface p-5 shadow-soft transition-colors duration-150 hover:border-primary/60 hover:bg-surface-2/30"
+    <Card
+      raised
+      padded={false}
+      className="overflow-hidden border-primary/35 transition-colors duration-150 hover:border-primary/60"
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-1 text-xs font-semibold text-text">
-          <SparkIcon className="h-3.5 w-3.5 text-primary" />
-          Top pick for you
-        </span>
-        <span className="num rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted">
-          Rank 1
-        </span>
-      </div>
-
-      <div className="mt-3 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className="font-display text-2xl font-semibold leading-snug text-text">
-            {meal.name}
-          </h3>
-          <p className="mt-1 text-sm text-muted">
-            {item.provider_name} <span aria-hidden="true">·</span> {SLOT_LABEL[meal.slot]}
-          </p>
-        </div>
-        <PriceTag paise={meal.price_paise} size="lg" className="shrink-0" />
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
-          <DietDot diet={meal.diet} size="sm" />
-          {DIET_LABEL[meal.diet]}
-        </span>
-        {meal.protein_g !== null && (
-          <span className="num inline-flex min-h-[32px] items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
-            {meal.protein_g} g protein
+      <div className="p-5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-1 text-xs font-semibold text-text">
+            <SparkIcon className="h-3.5 w-3.5 text-primary" />
+            Top pick for you
           </span>
-        )}
-        <span className="num inline-flex min-h-[32px] items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
-          {meal.calories} kcal
-        </span>
-        <SourceBadge source={meal.nutrition_source} />
+          <span className="num rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted">
+            Rank 1
+          </span>
+        </div>
+
+        <div className="mt-3 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link
+              to={`/providers/${meal.provider_id}`}
+              className="group block rounded-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            >
+              <h3 className="font-display text-2xl font-semibold leading-snug text-text transition-colors duration-150 group-hover:text-primary">
+                {meal.name}
+              </h3>
+            </Link>
+            <p className="mt-1 text-sm text-muted">
+              {item.provider_name} <span aria-hidden="true">·</span> {SLOT_LABEL[meal.slot]}
+            </p>
+          </div>
+          <PriceTag paise={meal.price_paise} size="lg" className="shrink-0" />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
+            <DietDot diet={meal.diet} size="sm" />
+            {DIET_LABEL[meal.diet]}
+          </span>
+          {meal.protein_g !== null && (
+            <span className="num inline-flex min-h-[32px] items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
+              {meal.protein_g} g protein
+            </span>
+          )}
+          <span className="num inline-flex min-h-[32px] items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-text">
+            {meal.calories} kcal
+          </span>
+          <SourceBadge source={meal.nutrition_source} />
+        </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
-        <span className="text-xs text-muted">See the full menu and nutrition</span>
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-text">
-          Open kitchen <ArrowRightIcon className="h-4 w-4" />
-        </span>
+      <div className="border-t border-border bg-surface-2/30 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            to={`/providers/${meal.provider_id}`}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full pr-3 text-sm font-medium text-text hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            Open kitchen <ArrowRightIcon className="h-4 w-4" />
+          </Link>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={showReason}
+            onClick={() => setShowReason((value) => !value)}
+          >
+            <SparkIcon className="h-4 w-4" />
+            {showReason ? "Hide why" : "Why this meal?"}
+          </Button>
+        </div>
+
+        {showReason && (
+          <div className="mt-3 rounded-input border border-primary/25 bg-surface p-3" aria-live="polite">
+            {explainQuery.isPending ? (
+              <div className="space-y-2" role="status" aria-label="Loading explanation" aria-busy="true">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-4/5" />
+              </div>
+            ) : explainQuery.isError ? (
+              <ErrorState
+                title="Couldn't explain this pick"
+                message={describeError(explainQuery.error)}
+                code={errorCode(explainQuery.error)}
+                onRetry={() => void explainQuery.refetch()}
+                className="px-4 py-4"
+              />
+            ) : explainQuery.data ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    Why this meal?
+                  </p>
+                  <AiModeBadge mode={explainQuery.data.mode} />
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-text">
+                  {explainQuery.data.reason}
+                </p>
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  Explains the deterministic ranking above; it cannot change the order.
+                </p>
+              </>
+            ) : null}
+          </div>
+        )}
       </div>
-    </Link>
+    </Card>
   );
 }
 
@@ -354,7 +429,11 @@ function SignedInHome({ student }: { student: Student }) {
           />
         ) : (
           <div className="space-y-3">
-            <FeaturedRecommendation item={recommendations[0]} />
+            <FeaturedRecommendation
+              item={recommendations[0]}
+              campusId={campusId}
+              diet={student.diet}
+            />
             {recommendations.length > 1 && (
               <div className="grid gap-3 md:grid-cols-2">
                 {recommendations.slice(1).map((item, index) => (

@@ -243,12 +243,10 @@ def list_meals(
 # --- recommendations (rank engine owns the scoring) ---
 
 
-def recommendations(
-    db: Session,
-    campus_id: int,
-    diet: str | None = None,
-    limit: int = 6,
-) -> list[RecommendationItemOut]:
+def campus_ranking(
+    db: Session, campus_id: int, diet: str | None = None
+) -> list[tuple[Meal, Provider, RatingOut, rank_engine.Recommendation]]:
+    """Deterministic ranked meals for a campus (shared by recommendations and AI explain)."""
     campus = db.get(Campus, campus_id)
     if campus is None:
         raise AppError(NOT_FOUND, "Campus not found.", 404)
@@ -263,15 +261,14 @@ def recommendations(
         return []
     ratings = _provider_ratings(db, provider_ids)
     rows = db.execute(
-        select(Meal, Provider.name)
+        select(Meal, Provider)
         .join(Provider, Meal.provider_id == Provider.id)
         .where(Meal.provider_id.in_(provider_ids))
         .order_by(Meal.id)
     ).all()
     candidates: list[rank_engine.RankCandidate] = []
-    meal_by_id: dict[int, Meal] = {}
-    provider_names: dict[int, str] = {}
-    for meal, provider_name in rows:
+    by_meal: dict[int, tuple[Meal, Provider, RatingOut]] = {}
+    for meal, provider in rows:
         if diet is not None and meal.diet != diet:
             continue
         rating = ratings[meal.provider_id]
@@ -283,16 +280,28 @@ def recommendations(
                 provider_rating=None if rating.is_new else rating.score,
             )
         )
-        meal_by_id[meal.id] = meal
-        provider_names[meal.provider_id] = provider_name
+        by_meal[meal.id] = (meal, provider, rating)
     ranked = rank_engine.rank_recommendations(candidates)
+    out: list[tuple[Meal, Provider, RatingOut, rank_engine.Recommendation]] = []
+    for rec in ranked:
+        meal, provider, rating = by_meal[rec.meal_id]
+        out.append((meal, provider, rating, rec))
+    return out
+
+
+def recommendations(
+    db: Session,
+    campus_id: int,
+    diet: str | None = None,
+    limit: int = 6,
+) -> list[RecommendationItemOut]:
+    ranked = campus_ranking(db, campus_id, diet)
     out: list[RecommendationItemOut] = []
-    for rec in ranked[:limit]:
-        meal = meal_by_id[rec.meal_id]
+    for meal, provider, _rating, rec in ranked[:limit]:
         out.append(
             RecommendationItemOut(
                 meal=MealOut.model_validate(meal),
-                provider_name=provider_names[meal.provider_id],
+                provider_name=provider.name,
                 score=rec.score,
                 value_score=rec.value_score,
                 rating_score=rec.rating_score,

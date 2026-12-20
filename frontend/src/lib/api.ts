@@ -478,6 +478,7 @@ export type SearchFilters = {
 
 export interface AiSearchRequest {
   query: string;
+  campus_id?: number;
 }
 
 export interface AiSearchResult {
@@ -766,9 +767,17 @@ export const api = {
     request<AiSearchResult>("/ai/search", { method: "POST", body: payload }),
   aiSummary: (providerId: number, signal?: AbortSignal) =>
     request<AiSummaryResult>(`/ai/summary/${providerId}`, { signal }),
-  aiExplain: (mealId: number, signal?: AbortSignal) =>
+  aiExplain: (
+    mealId: number,
+    options: { campus_id?: number; diet?: Diet } = {},
+    signal?: AbortSignal,
+  ) =>
     request<AiExplainResult>("/ai/explain", {
-      query: { meal_id: mealId },
+      query: {
+        meal_id: mealId,
+        campus_id: options.campus_id,
+        diet: options.diet,
+      },
       signal,
     }),
 

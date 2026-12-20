@@ -28,6 +28,12 @@ class Settings(BaseSettings):
 
     # --- LLM (absent key -> deterministic fallback) ---
     gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.0-flash"
+    gemini_timeout_seconds: float = 5.0
+    ai_review_text_limit: int = 300
+    ai_max_review_facts: int = 20
+    ai_protein_min_g: int = 15
+    ai_high_protein_min_g: int = 25
 
     # --- time (ARCHITECTURE 5.1) ---
     campus_timezone: str = "Asia/Kolkata"

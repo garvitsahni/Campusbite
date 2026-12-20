@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { AiModeBadge } from "../components/AiModeBadge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Chip } from "../components/Chip";
@@ -18,7 +19,14 @@ import { NutritionRow } from "../components/NutritionRow";
 import { PriceTag } from "../components/PriceTag";
 import { Skeleton } from "../components/Skeleton";
 import { TextField } from "../components/TextField";
-import { api, type Diet, type FitFuelItem, type Student } from "../lib/api";
+import {
+  api,
+  type AiSearchResult,
+  type Diet,
+  type FitFuelItem,
+  type SearchFilters,
+  type Student,
+} from "../lib/api";
 import { SLOT_LABEL } from "../lib/calendar";
 import { DIET_LABEL, DIET_OPTIONS } from "../lib/catalog";
 import { cx } from "../lib/cx";
@@ -219,6 +227,10 @@ function FitFuelContent({ student }: { student: Student }) {
   const [maxCaloriesInput, setMaxCaloriesInput] = useState("");
   const [excludeEstimates, setExcludeEstimates] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [nlQuery, setNlQuery] = useState("");
+  const [nlError, setNlError] = useState<string | undefined>(undefined);
+  const [nlResult, setNlResult] = useState<AiSearchResult | null>(null);
+  const [nlResultQuery, setNlResultQuery] = useState("");
 
   const maxPriceError = validateMaxPrice(maxPriceInput.trim());
   const minProteinError = validateWholeNumber(
@@ -290,6 +302,23 @@ function FitFuelContent({ student }: { student: Student }) {
     placeholderData: keepPreviousData,
   });
 
+  const nlSearchMutation = useMutation({
+    mutationFn: (query: string) =>
+      api.aiSearch({ query, campus_id: campusId }),
+    onSuccess: (data, query) => {
+      setNlResult(data);
+      setNlResultQuery(query);
+      setNlError(undefined);
+      applySearchFilters(data.filters);
+      setVisibleCount(PAGE_SIZE);
+    },
+    onError: (error) => {
+      setNlResult(null);
+      setNlResultQuery("");
+      setNlError(describeError(error));
+    },
+  });
+
   const campusName =
     campusQuery.data?.find((campus) => campus.id === campusId)?.name ?? null;
 
@@ -306,6 +335,38 @@ function FitFuelContent({ student }: { student: Student }) {
     appliedMaxCalories !== undefined ||
     excludeEstimates;
 
+  function clearNlOutcome() {
+    setNlResult(null);
+    setNlResultQuery("");
+    setNlError(undefined);
+    setNlQuery("");
+  }
+
+  function applySearchFilters(filters: SearchFilters) {
+    setDiet(filters.diet);
+    setMaxPriceInput(
+      filters.max_price_paise !== null ? String(filters.max_price_paise / 100) : "",
+    );
+    setMinProteinInput(
+      filters.min_protein_g !== null ? String(filters.min_protein_g) : "",
+    );
+    setMaxCaloriesInput(
+      filters.max_calories !== null ? String(filters.max_calories) : "",
+    );
+    setExcludeEstimates(false);
+  }
+
+  function handleNlSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = nlQuery.trim();
+    if (!trimmed) {
+      setNlError("Describe what you are looking for, like high protein veg under ₹120.");
+      return;
+    }
+    setNlError(undefined);
+    nlSearchMutation.mutate(trimmed);
+  }
+
   function resetFilters() {
     setDiet(student.diet);
     setMaxPriceInput("");
@@ -313,31 +374,37 @@ function FitFuelContent({ student }: { student: Student }) {
     setMaxCaloriesInput("");
     setExcludeEstimates(false);
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
   }
 
   function changeDiet(nextDiet: Diet | null) {
     setDiet(nextDiet);
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
   }
 
   function changeMaxPrice(value: string) {
     setMaxPriceInput(value);
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
   }
 
   function changeMinProtein(value: string) {
     setMinProteinInput(value);
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
   }
 
   function changeMaxCalories(value: string) {
     setMaxCaloriesInput(value);
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
   }
 
   function toggleExcludeEstimates() {
     setExcludeEstimates((value) => !value);
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
   }
 
   function quickPickMatches(pick: QuickPick): boolean {
@@ -358,6 +425,7 @@ function FitFuelContent({ student }: { student: Student }) {
 
   function applyQuickPick(pick: QuickPick) {
     setVisibleCount(PAGE_SIZE);
+    clearNlOutcome();
     if (quickPickMatches(pick)) {
       setMaxPriceInput("");
       return;
@@ -368,18 +436,24 @@ function FitFuelContent({ student }: { student: Student }) {
     setExcludeEstimates(false);
   }
 
-  const meals = fitfuelQuery.data ?? [];
+  const nlActive = nlResult !== null;
+  const meals = nlResult ? nlResult.results : (fitfuelQuery.data ?? []);
   const count = meals.length;
   const visibleMeals = meals.slice(0, visibleCount);
   const remaining = count - visibleMeals.length;
-  const isInitialLoading = fitfuelQuery.isPending && !fitfuelQuery.isError;
-  const countLabel = hasAppliedFilters
+  const isInitialLoading =
+    !nlActive && fitfuelQuery.isPending && !fitfuelQuery.isError;
+  const countLabel = nlActive
     ? count === 1
-      ? "1 meal matches your filters"
-      : `${count} meals match your filters`
-    : count === 1
-      ? "1 meal ranked by protein per rupee"
-      : `${count} meals ranked by protein per rupee`;
+      ? `1 meal matches “${nlResultQuery}”`
+      : `${count} meals match “${nlResultQuery}”`
+    : hasAppliedFilters
+      ? count === 1
+        ? "1 meal matches your filters"
+        : `${count} meals match your filters`
+      : count === 1
+        ? "1 meal ranked by protein per rupee"
+        : `${count} meals ranked by protein per rupee`;
 
   return (
     <section className="space-y-5">
@@ -405,17 +479,33 @@ function FitFuelContent({ student }: { student: Student }) {
 
       <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <Card raised className="space-y-4 lg:sticky lg:top-20">
-          <div className="border-b border-border pb-4">
+          <form
+            onSubmit={handleNlSubmit}
+            className="space-y-2.5 border-b border-border pb-4"
+          >
             <TextField
               label="Natural-language search"
-              value=""
-              onChange={() => undefined}
-              disabled
+              value={nlQuery}
+              onChange={(value) => {
+                setNlQuery(value);
+                if (nlError) setNlError(undefined);
+              }}
               placeholder="e.g. high protein veg under ₹120"
-              hint="Coming in the AI phase. For now, use the quick picks and filters below."
+              hint="Parses plain words into filters. Ranking stays deterministic."
+              error={nlError}
               suffix={<SparkIcon />}
+              maxLength={200}
             />
-          </div>
+            <Button
+              type="submit"
+              size="sm"
+              fullWidth
+              loading={nlSearchMutation.isPending}
+            >
+              <SparkIcon className="h-4 w-4" />
+              {nlSearchMutation.isPending ? "Parsing…" : "Search meals"}
+            </Button>
+          </form>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-text">
@@ -528,6 +618,65 @@ function FitFuelContent({ student }: { student: Student }) {
         </Card>
 
         <div className="min-w-0 space-y-4">
+          {nlResult && (
+            <Card
+              className="space-y-2.5 border-primary/30 bg-primary/5"
+              aria-labelledby="nl-search-result-heading"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    Natural-language search
+                  </p>
+                  <p
+                    id="nl-search-result-heading"
+                    className="mt-0.5 break-words text-sm font-medium text-text"
+                  >
+                    “{nlResultQuery}”
+                  </p>
+                </div>
+                <AiModeBadge mode={nlResult.mode} />
+              </div>
+              {nlResult.explanation && (
+                <p className="text-sm leading-relaxed text-text">
+                  {nlResult.explanation}
+                </p>
+              )}
+              <div
+                role="group"
+                aria-label="Parsed filters"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {nlResult.filters.diet !== null && (
+                  <Chip tone={nlResult.filters.diet}>
+                    {DIET_LABEL[nlResult.filters.diet]}
+                  </Chip>
+                )}
+                {nlResult.filters.max_price_paise !== null && (
+                  <Chip>Max {formatPaise(nlResult.filters.max_price_paise)}</Chip>
+                )}
+                {nlResult.filters.min_protein_g !== null && (
+                  <Chip>At least {nlResult.filters.min_protein_g} g protein</Chip>
+                )}
+                {nlResult.filters.max_calories !== null && (
+                  <Chip>At most {nlResult.filters.max_calories} kcal</Chip>
+                )}
+                {nlResult.filters.diet === null &&
+                  nlResult.filters.max_price_paise === null &&
+                  nlResult.filters.min_protein_g === null &&
+                  nlResult.filters.max_calories === null && <Chip>No filters</Chip>}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2"
+                onClick={resetFilters}
+              >
+                Clear search
+              </Button>
+            </Card>
+          )}
+
           <div>
             <p id="fitfuel-quick-label" className="text-xs font-medium text-muted">
               Quick picks
@@ -554,23 +703,24 @@ function FitFuelContent({ student }: { student: Student }) {
               <p className="text-sm font-medium text-text" aria-live="polite">
                 {isInitialLoading
                   ? "Loading meals…"
-                  : fitfuelQuery.isError
+                  : !nlActive && fitfuelQuery.isError
                     ? "Couldn't load FitFuel meals"
                     : countLabel}
               </p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Highest protein per rupee first. Ties go to the lower price, then
-                more protein.
+                {nlActive
+                  ? "Filters parsed from your words; matching and ranking still run in the deterministic FitFuel engine."
+                  : "Highest protein per rupee first. Ties go to the lower price, then more protein."}
               </p>
             </div>
-            {fitfuelQuery.isFetching && !fitfuelQuery.isPending && (
+            {!nlActive && fitfuelQuery.isFetching && !fitfuelQuery.isPending && (
               <span className="text-xs text-muted">Updating…</span>
             )}
           </div>
 
           {isInitialLoading ? (
             <FitFuelSkeleton />
-          ) : fitfuelQuery.isError ? (
+          ) : !nlActive && fitfuelQuery.isError ? (
             <ErrorState
               title="Couldn't load FitFuel meals"
               message={describeError(fitfuelQuery.error)}
@@ -578,7 +728,18 @@ function FitFuelContent({ student }: { student: Student }) {
               onRetry={() => void fitfuelQuery.refetch()}
             />
           ) : count === 0 ? (
-            hasActiveFilters ? (
+            nlActive ? (
+              <EmptyState
+                title="No meals match this search"
+                description="Try a higher price or calorie cap, a lower protein target, another diet, or clear the search."
+                icon={<SparkIcon className="h-5 w-5" />}
+                action={
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>
+                    Clear search
+                  </Button>
+                }
+              />
+            ) : hasActiveFilters ? (
               <EmptyState
                 title="No meals match these filters"
                 description="Try a higher price or calorie cap, a lower protein target, another diet, or include estimates."
