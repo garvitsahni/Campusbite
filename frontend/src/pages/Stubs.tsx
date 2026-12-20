@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -38,29 +38,6 @@ function StubPage({ eyebrow, title, description, phase }: StubPageProps) {
   );
 }
 
-export function DropsPage() {
-  return (
-    <StubPage
-      eyebrow="Campus Drops"
-      title="Drops"
-      description="Open and past group drops at your campus pickup points with live participant counts and discount tiers."
-      phase="Phase 5.3"
-    />
-  );
-}
-
-export function DropDetailPage() {
-  const { dropId } = useParams();
-  return (
-    <StubPage
-      eyebrow={`Drop #${dropId ?? "—"}`}
-      title="Drop detail"
-      description="Tier progress, participants, join flow with item selection, and a client-side QR collection pass with a Simulated badge on delivery status."
-      phase="Phase 5.3"
-    />
-  );
-}
-
 export function ReviewComposerPage() {
   return (
     <StubPage
@@ -79,17 +56,6 @@ export function FitFuelPage() {
       title="FitFuel"
       description="Filter by calories, protein, price and diet, and rank meals by protein-per-rupee with a source label on every nutrition number."
       phase="Phase 5.5"
-    />
-  );
-}
-
-export function OpsPage() {
-  return (
-    <StubPage
-      eyebrow="Read-only dashboard"
-      title="Ops overview"
-      description="Orders per day, subscription utilisation, skip rate, average rating per provider, drop fill rate and the food-safety moderation queue."
-      phase="Phase 7"
     />
   );
 }

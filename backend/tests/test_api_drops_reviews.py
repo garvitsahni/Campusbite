@@ -190,6 +190,183 @@ def test_join_twice_rejected_and_wrong_meal_rejected(client, aarav):
     ).status_code == 401
 
 
+def test_drop_payload_exposes_fee_closed_reason_and_viewer(client, aarav):
+    _token, headers, student = aarav
+    drops = client.get("/api/drops", params={"campus_id": 1}).json()
+    assert all(d["delivery_fee_paise"] == 3000 for d in drops)
+    assert all(d["simulated"] is True for d in drops)
+    assert all(d["viewer"] is None for d in drops)
+    by_key = {(d["status"], d["participants_count"]): d for d in drops}
+    open_five = by_key[("open", 5)]
+    locked = by_key[("locked", 4)]
+    assert open_five["joinable"] is True
+    assert open_five["join_block_reason"] is None
+    assert locked["joinable"] is False
+    assert locked["join_block_reason"] == "DROP_CLOSED"
+    assert locked["join_block_message"] == "This drop is closed and no longer accepts joins."
+
+    joined = client.get(f"/api/drops/{by_key[('open', 2)]['id']}", headers=headers)
+    assert joined.status_code == 200
+    viewer = joined.json()["viewer"]
+    assert viewer is not None
+    assert viewer["participant_id"] > 0
+    assert viewer["order_id"] is None  # seeded Drop A predates the join-order flow
+    assert len(viewer["items"]) == 1
+    assert viewer["bill"]["subtotal_paise"] > 0
+    assert joined.json()["joinable"] is False
+    assert joined.json()["join_block_reason"] == "ALREADY_JOINED"
+    assert joined.json()["join_block_message"] == "You have already joined this drop."
+
+    # An invalid token must not turn the public read into a 401.
+    ignored = client.get(
+        f"/api/drops/{open_five['id']}", headers={"Authorization": "Bearer not-a-session"}
+    )
+    assert ignored.status_code == 200
+    assert ignored.json()["viewer"] is None
+    assert ignored.json()["joinable"] is True
+    assert ignored.json()["campus_id"] == student["campus_id"]
+
+
+def test_join_preview_matches_join_and_mutates_nothing(client, aarav, db):
+    _token, headers, student = aarav
+    drop_b = _drops_by_key(client)[("open", 5)]
+    meal = client.get("/api/meals", params={"provider_id": 3}).json()[0]
+    payload = {"items": [{"meal_id": meal["id"], "qty": 2}]}
+    orders_before = db.query(Order).filter(Order.group_drop_id == drop_b["id"]).count()
+
+    preview = client.post(
+        f"/api/drops/{drop_b['id']}/join-preview", json=payload, headers=headers
+    )
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["simulated"] is True
+    assert body["allowed"] is True
+    assert body["reason"] == ""
+    assert body["participants_after_join"] == 6
+    assert body["progress_after_join"] == {
+        "current_tier_paise": 2000,
+        "next_tier_paise": 3500,
+        "participants_needed": 4,
+    }
+    assert body["subtotal_paise"] == meal["price_paise"] * 2
+    assert body["discount_paise"] == 2000  # this join unlocks tier 2
+    assert body["delivery_fee_paise"] == 3000
+    assert body["delivery_fee_share_paise"] == 500  # 3000 / 6
+    assert body["payable_paise"] == body["subtotal_paise"] - 2000 + 500
+    assert body["wallet_total_before_paise"] == 8100
+    assert body["wallet_applied_paise"] == min(8100, body["payable_paise"])
+    assert body["payable_after_wallet_paise"] == (
+        body["payable_paise"] - body["wallet_applied_paise"]
+    )
+    assert body["wallet_total_after_paise"] == (
+        8100 - body["wallet_applied_paise"]
+    )
+
+    # Read-only: still 5 participants, no order, and the student is not a viewer yet.
+    unchanged = client.get(f"/api/drops/{drop_b['id']}", headers=headers).json()
+    assert unchanged["participants_count"] == 5
+    assert unchanged["viewer"] is None
+    assert db.query(Order).filter(Order.group_drop_id == drop_b["id"]).count() == orders_before
+
+    joined = client.post(
+        f"/api/drops/{drop_b['id']}/join", json=payload, headers=headers
+    )
+    assert joined.status_code == 200, joined.text
+    result = joined.json()
+    assert result["bill"] == {
+        "participant_id": result["participant_id"],
+        "subtotal_paise": body["subtotal_paise"],
+        "discount_paise": body["discount_paise"],
+        "delivery_fee_share_paise": body["delivery_fee_share_paise"],
+        "payable_paise": body["payable_paise"],
+    }
+    assert result["wallet_applied_paise"] == body["wallet_applied_paise"]
+    assert result["payable_after_wallet_paise"] == body["payable_after_wallet_paise"]
+    assert result["drop"]["participants_count"] == 6
+    assert result["drop"]["viewer"]["participant_id"] == result["participant_id"]
+
+    after = client.get(f"/api/drops/{drop_b['id']}", headers=headers).json()
+    assert after["participants_count"] == 6
+    assert after["viewer"]["order_id"] == result["order_id"]
+    assert after["viewer"]["order_status"] == "placed"
+    assert after["viewer"]["items"] == [
+        {
+            "meal_id": meal["id"],
+            "meal_name": meal["name"],
+            "qty": 2,
+            "price_paise": meal["price_paise"],
+        }
+    ]
+
+    again = client.post(
+        f"/api/drops/{drop_b['id']}/join-preview", json=payload, headers=headers
+    )
+    assert again.status_code == 200
+    assert again.json()["allowed"] is False
+    assert again.json()["reason"] == "ALREADY_JOINED"
+
+
+def test_join_preview_closed_drop_and_invalid_meal(client, aarav):
+    _token, headers, _student = aarav
+    drop_c = _drops_by_key(client)[("locked", 4)]
+    meal = client.get("/api/meals", params={"provider_id": drop_c["provider_id"]}).json()[0]
+    closed = client.post(
+        f"/api/drops/{drop_c['id']}/join-preview",
+        json={"items": [{"meal_id": meal["id"], "qty": 1}]},
+        headers=headers,
+    )
+    assert closed.status_code == 200, closed.text
+    body = closed.json()
+    assert body["allowed"] is False
+    assert body["reason"] == "DROP_CLOSED"
+    assert body["message"] == "This drop is closed and no longer accepts joins."
+    assert body["subtotal_paise"] == 0
+    assert body["participants_after_join"] == 4
+
+    drop_b = _drops_by_key(client)[("open", 5)]
+    wrong_meal = client.get("/api/meals", params={"provider_id": 1}).json()[0]
+    invalid = client.post(
+        f"/api/drops/{drop_b['id']}/join-preview",
+        json={"items": [{"meal_id": wrong_meal["id"], "qty": 1}]},
+        headers=headers,
+    )
+    assert invalid.status_code == 400
+    assert invalid.json()["error"]["code"] == "INVALID_MEAL"
+    assert client.post(
+        f"/api/drops/{drop_b['id']}/join-preview",
+        json={"items": [{"meal_id": meal["id"], "qty": 1}]},
+    ).status_code == 401
+
+    meera = client.post(
+        "/api/auth/verify-email",
+        json={"campus_id": 2, "email": "meera@dit.edu.example"},
+    ).json()
+    other_campus = client.post(
+        f"/api/drops/{drop_b['id']}/join-preview",
+        json={"items": [{"meal_id": meal["id"], "qty": 1}]},
+        headers={"Authorization": f"Bearer {meera['token']}"},
+    )
+    assert other_campus.status_code == 404
+
+
+def test_advance_drop_viewer_reports_simulated_delivery(client, aarav):
+    _token, headers, _student = aarav
+    drop_b = _drops_by_key(client)[("open", 5)]
+    meal = client.get("/api/meals", params={"provider_id": 3}).json()[0]
+    client.post(
+        f"/api/drops/{drop_b['id']}/join",
+        json={"items": [{"meal_id": meal["id"], "qty": 1}]},
+        headers=headers,
+    )
+    for _ in range(3):
+        assert client.post(f"/api/admin/drops/{drop_b['id']}/advance").status_code == 200
+    detail = client.get(f"/api/drops/{drop_b['id']}", headers=headers).json()
+    assert detail["status"] == "collected"
+    assert detail["joinable"] is False
+    assert detail["viewer"]["order_status"] == "delivered"
+    assert detail["viewer"]["delivered_at"] == "2026-12-16T06:30:00"
+
+
 def test_advance_drop_stamps_drop_orders_delivered_and_enables_review(client, aarav, db):
     _token, headers, student = aarav
     drop_b = _drops_by_key(client)[("open", 5)]

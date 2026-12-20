@@ -71,10 +71,11 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | POST | /meal-instances/{id}/skip | skip engine decides credit |
 | POST | /subscriptions/{id}/pause-preview | read-only pause consequence from the pause rules (no write) |
 | POST | /subscriptions/{id}/pause | pause engine |
-| GET | /drops?campus_id&status | list drops |
+| GET | /drops?campus_id&status | list drops (optional bearer adds `viewer`) |
 | POST | /drops | create drop |
+| POST | /drops/{id}/join-preview | read-only join bill preview from the drop engine (Phase 5.3) |
 | POST | /drops/{id}/join | join with items |
-| GET | /drops/{id} | tiers, progress, status |
+| GET | /drops/{id} | tiers, progress, status (optional bearer adds `viewer`) |
 | POST | /admin/drops/{id}/advance | simulated status change |
 | POST | /reviews | create (eligibility engine decides) |
 | GET | /reviews?provider_id\|meal_id | published only |
@@ -93,6 +94,15 @@ The confirm sheets in My Mess must state the exact consequence before anything c
 - `GET /meal-instances/{id}/skip-preview` → `SkipPreviewOut {instance_id, allowed, reason, meal_name, meal_date, slot, provider_name, credit_paise, wallet_total_before_paise, wallet_total_after_paise}`. A meal that is already delivered or past its meal time returns HTTP 200 with `allowed=false`, `reason="SKIP_PAST_MEAL"`, `credit_paise=0` and unchanged wallet totals. Skipping after the cutoff but before the meal time is allowed with `credit_paise=0`.
 - `POST /subscriptions/{id}/pause-preview` with `PauseRequest {start_date, days}` → `PausePreviewOut {subscription_id, allowed, reason, start_date, end_date, days_requested, days_used_this_month, days_after_this_month, days_remaining_this_month, max_pause_days_per_month, meals_paused, credit_paise, wallet_total_before_paise, wallet_total_after_paise}`. Going over the monthly allowance returns HTTP 200 with `allowed=false`, `reason="PAUSE_LIMIT_EXCEEDED"`, `meals_paused=0`, `credit_paise=0` and unchanged wallet totals while still reporting days used/remaining. A pause with zero scheduled meals in the window is allowed and credits 0.
 - `wallet_total_*_paise` is the sum of `Subscription.wallet_credit_paise` across all of the student's subscriptions, matching the wallet total in `GET /subscriptions/me`.
+
+### Drops contract (Phase 5.3)
+The Drops screens never compute a discount, fee share, participant count or join verdict in the browser. `DropOut` (returned by `GET /drops`, `GET /drops/{id}`, `POST /drops` and `POST /admin/drops/{id}/advance`) carries `delivery_fee_paise`, `joinable`, `join_block_reason`, `join_block_message` and `viewer`:
+
+- `GET /drops` and `GET /drops/{id}` accept an **optional** bearer token. No token, an invalid/expired token or a signed-out read returns public data with `viewer: null` and never turns a public read into a 401. A valid token adds `viewer: {participant_id, joined_at, items[], bill, order_id, order_status, delivered_at}` for the student's participation in that drop, so the QR pass and bill survive a page refresh. `order_id` is null for seeded participations that predate the join-order flow.
+- `joinable` is true only when the student has not joined, the drop is `open`, and `now <= cutoff_at`. Otherwise `join_block_reason` is `ALREADY_JOINED` or `DROP_CLOSED`; `join_block_message` is `"You have already joined this drop."` or `"This drop is closed and no longer accepts joins."` (the exact message the join endpoint returns with HTTP 409).
+- `POST /drops/{id}/join-preview` requires a bearer token, validates the same `{items: [{meal_id, qty}]}` body and campus membership as join, and returns `DropJoinPreviewOut {drop_id, allowed, reason, message, subtotal_paise, discount_paise, delivery_fee_share_paise, delivery_fee_paise, payable_paise, wallet_total_before_paise, wallet_applied_paise, payable_after_wallet_paise, wallet_total_after_paise, participants_after_join, progress_after_join, tiers, simulated}`. It is read-only and uses the same drop engine bill computation (with a prospective `participant_id=-1`) as the real join. A closed drop or an already-joined student returns HTTP 200 with `allowed=false`, the block reason/message and zeroed bill lines; invalid meals return HTTP 400 `INVALID_MEAL`; a drop outside the student's campus returns 404.
+- `POST /drops/{id}/join` keeps its existing contract. On success the returned `drop` includes the new `viewer`. The prototype UI's QR pass encodes `campusbite://collect/drop/{dropId}/participant/{participantId}` and is generated entirely client-side; delivery status is simulated and always paired with a `Simulated` badge.
+- `POST /admin/drops/{id}/advance` has no auth in the prototype and remains the only status-mutation endpoint. Its control lives only on `/ops`; the read-only metrics dashboard and moderation queue remain Phase 7.
 
 ## 5. Business rules (engines) — each needs unit tests
 

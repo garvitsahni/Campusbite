@@ -34,3 +34,19 @@ def get_current_student(
             401,
         )
     return student
+
+
+def get_optional_student(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+) -> Student | None:
+    """Return the bearer-token student when present and valid; otherwise None.
+
+    Used by public reads that become richer for a signed-in viewer (drops).
+    An invalid/expired token is ignored instead of failing the public read.
+    """
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    token = authorization.split(" ", 1)[1].strip()
+    return auth_service.student_for_token(db, token, now)

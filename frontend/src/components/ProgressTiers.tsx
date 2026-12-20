@@ -29,9 +29,10 @@ export function ProgressTiers({
   const allUnlocked = progress.next_tier_paise === null;
   const currentTier = progress.current_tier_paise;
 
+  const unlockVerb = progress.participants_needed === 1 ? "unlocks" : "unlock";
   const progressText = allUnlocked
     ? `${participantsCount} students joined. All tiers unlocked, ${formatPaise(currentTier)} off each bill.`
-    : `${participantsCount} of ${maxParticipants} students joined. ${pluralize(progress.participants_needed, "more student")} to unlock ${formatPaise(progress.next_tier_paise ?? 0)} off.`;
+    : `${participantsCount} of ${maxParticipants} students joined. ${pluralize(progress.participants_needed, "more student")} ${unlockVerb} ${formatPaise(progress.next_tier_paise ?? 0)} off.`;
 
   return (
     <div className={cx("space-y-3", className)}>
@@ -99,7 +100,7 @@ export function ProgressTiers({
             <p className="leading-snug">
               {allUnlocked
                 ? `All tiers unlocked — ${formatPaise(currentTier)} off each bill.`
-                : `${pluralize(progress.participants_needed, "more student")} to unlock ${formatPaise(progress.next_tier_paise ?? 0)} off`}
+                : `${pluralize(progress.participants_needed, "more student")} ${unlockVerb} ${formatPaise(progress.next_tier_paise ?? 0)} off`}
             </p>
           </div>
 

@@ -308,6 +308,23 @@ export interface DropProgress {
   participants_needed: number;
 }
 
+export interface DropViewerItem {
+  meal_id: number;
+  meal_name: string;
+  qty: number;
+  price_paise: number;
+}
+
+export interface DropViewer {
+  participant_id: number;
+  order_id: number | null;
+  joined_at: string;
+  items: DropViewerItem[];
+  bill: BillLine;
+  order_status: string | null;
+  delivered_at: string | null;
+}
+
 export interface Drop {
   id: number;
   provider_id: number;
@@ -322,6 +339,11 @@ export interface Drop {
   participants_count: number;
   progress: DropProgress;
   tiers: Tier[];
+  delivery_fee_paise: number;
+  joinable: boolean;
+  join_block_reason: string | null;
+  join_block_message: string | null;
+  viewer: DropViewer | null;
   simulated: boolean;
 }
 
@@ -362,6 +384,26 @@ export interface DropJoinResult {
   wallet_applied_paise: number;
   payable_after_wallet_paise: number;
   drop: Drop;
+  simulated: boolean;
+}
+
+export interface DropJoinPreview {
+  drop_id: number;
+  allowed: boolean;
+  reason: string;
+  message: string;
+  subtotal_paise: number;
+  discount_paise: number;
+  delivery_fee_share_paise: number;
+  delivery_fee_paise: number;
+  payable_paise: number;
+  wallet_total_before_paise: number;
+  wallet_applied_paise: number;
+  payable_after_wallet_paise: number;
+  wallet_total_after_paise: number;
+  participants_after_join: number;
+  progress_after_join: DropProgress;
+  tiers: Tier[];
   simulated: boolean;
 }
 
@@ -664,6 +706,11 @@ export const api = {
     request<Drop>(`/drops/${dropId}`, { signal }),
   createDrop: (payload: DropCreateRequest) =>
     request<Drop>("/drops", { method: "POST", body: payload }),
+  joinPreview: (dropId: number, payload: DropJoinRequest) =>
+    request<DropJoinPreview>(`/drops/${dropId}/join-preview`, {
+      method: "POST",
+      body: payload,
+    }),
   joinDrop: (dropId: number, payload: DropJoinRequest) =>
     request<DropJoinResult>(`/drops/${dropId}/join`, {
       method: "POST",

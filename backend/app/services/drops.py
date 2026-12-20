@@ -1,4 +1,8 @@
-"""Group drops: list, get, create, join, simulated advance. Engine owns all money/eligibility."""
+"""Group drops: list, get, create, join, preview and simulated advance.
+
+The deterministic drop engine owns tiers, fee splits and join eligibility. This
+service only loads rows, calls the engine and shapes API responses.
+"""
 
 from __future__ import annotations
 
@@ -27,15 +31,20 @@ from app.schemas.drops import (
     BillLineOut,
     DropCreateRequest,
     DropJoinOut,
+    DropJoinPreviewOut,
     DropJoinRequest,
     DropOut,
     DropProgressOut,
+    DropViewerItemOut,
+    DropViewerOut,
     TierOut,
 )
-from app.services.subscriptions import apply_wallet_credit
+from app.services.subscriptions import _student_wallet_total, apply_wallet_credit
 
 DROP_STATUSES = ("open", "locked", "ready", "collected")
 NEXT_STATUS = {"open": "locked", "locked": "ready", "ready": "collected"}
+DROP_CLOSED_MESSAGE = "This drop is closed and no longer accepts joins."
+ALREADY_JOINED_MESSAGE = "You have already joined this drop."
 
 
 def _participants(db: Session, drop_id: int) -> list[DropParticipant]:
@@ -48,14 +57,110 @@ def _participants(db: Session, drop_id: int) -> list[DropParticipant]:
     )
 
 
-def _drop_out(db: Session, drop: GroupDrop) -> DropOut:
+def _progress_out(participants: int) -> DropProgressOut:
+    prog = drops_engine.progress(participants, get_settings())
+    return DropProgressOut(
+        current_tier_paise=prog.current_tier_paise,
+        next_tier_paise=prog.next_tier_paise,
+        participants_needed=prog.participants_needed,
+    )
+
+
+def _tiers_out() -> list[TierOut]:
+    return [
+        TierOut(min_participants=min_p, discount_paise=disc)
+        for min_p, disc in sorted(get_settings().drop_tiers)
+    ]
+
+
+def _viewer_out(db: Session, drop: GroupDrop, student: Student) -> DropViewerOut | None:
+    participant = db.scalar(
+        select(DropParticipant).where(
+            DropParticipant.drop_id == drop.id,
+            DropParticipant.student_id == student.id,
+        )
+    )
+    if participant is None:
+        return None
+
+    item_rows = db.execute(
+        select(DropItem, Meal)
+        .join(Meal, DropItem.meal_id == Meal.id)
+        .where(DropItem.participant_id == participant.id)
+        .order_by(DropItem.id)
+    ).all()
+    items = [
+        DropViewerItemOut(
+            meal_id=meal.id,
+            meal_name=meal.name,
+            qty=item.qty,
+            price_paise=meal.price_paise,
+        )
+        for item, meal in item_rows
+    ]
+
+    line = next(
+        (line for line in _bill_lines(db, drop.id) if line.participant_id == participant.id),
+        None,
+    )
+    if line is None:
+        line = drops_engine.DropBillLine(
+            participant_id=participant.id,
+            subtotal_paise=0,
+            discount_paise=0,
+            delivery_fee_share_paise=0,
+            payable_paise=0,
+        )
+
+    order = db.scalar(
+        select(Order)
+        .where(Order.group_drop_id == drop.id, Order.student_id == student.id)
+        .order_by(Order.id.desc())
+    )
+    return DropViewerOut(
+        participant_id=participant.id,
+        order_id=order.id if order else None,
+        joined_at=participant.joined_at,
+        items=items,
+        bill=BillLineOut(
+            participant_id=line.participant_id,
+            subtotal_paise=line.subtotal_paise,
+            discount_paise=line.discount_paise,
+            delivery_fee_share_paise=line.delivery_fee_share_paise,
+            payable_paise=line.payable_paise,
+        ),
+        order_status=order.status if order else None,
+        delivered_at=order.delivered_at if order else None,
+    )
+
+
+def _drop_out(
+    db: Session,
+    drop: GroupDrop,
+    now: datetime,
+    viewer_student: Student | None = None,
+) -> DropOut:
     settings = get_settings()
     provider = db.get(Provider, drop.provider_id)
     pickup = db.get(PickupPoint, drop.pickup_point_id)
     assert provider is not None and pickup is not None
     participants = _participants(db, drop.id)
     count = len(participants)
-    prog = drops_engine.progress(count, settings)
+    viewer = _viewer_out(db, drop, viewer_student) if viewer_student is not None else None
+    block = drops_engine.join_block_reason(drop.status, drop.cutoff_at, now)
+    if viewer is not None:
+        joinable = False
+        join_block_reason = "ALREADY_JOINED"
+        join_block_message = ALREADY_JOINED_MESSAGE
+    elif block is not None:
+        joinable = False
+        join_block_reason = block
+        join_block_message = DROP_CLOSED_MESSAGE
+    else:
+        joinable = True
+        join_block_reason = None
+        join_block_message = None
+
     return DropOut(
         id=drop.id,
         provider_id=drop.provider_id,
@@ -68,20 +173,22 @@ def _drop_out(db: Session, drop: GroupDrop) -> DropOut:
         cutoff_at=drop.cutoff_at,
         status=drop.status,
         participants_count=count,
-        progress=DropProgressOut(
-            current_tier_paise=prog.current_tier_paise,
-            next_tier_paise=prog.next_tier_paise,
-            participants_needed=prog.participants_needed,
-        ),
-        tiers=[
-            TierOut(min_participants=min_p, discount_paise=disc)
-            for min_p, disc in sorted(settings.drop_tiers)
-        ],
+        progress=_progress_out(count),
+        tiers=_tiers_out(),
+        delivery_fee_paise=settings.drop_delivery_fee_paise,
+        joinable=joinable,
+        join_block_reason=join_block_reason,
+        join_block_message=join_block_message,
+        viewer=viewer,
     )
 
 
 def list_drops(
-    db: Session, campus_id: int | None = None, status: str | None = None
+    db: Session,
+    now: datetime,
+    campus_id: int | None = None,
+    status: str | None = None,
+    viewer_student: Student | None = None,
 ) -> list[DropOut]:
     stmt = select(GroupDrop)
     if campus_id is not None:
@@ -95,14 +202,16 @@ def list_drops(
             raise AppError("VALIDATION_ERROR", f"Unknown drop status: {status}", 422)
         stmt = stmt.where(GroupDrop.status == status)
     drops = db.scalars(stmt.order_by(GroupDrop.cutoff_at, GroupDrop.id)).all()
-    return [_drop_out(db, d) for d in drops]
+    return [_drop_out(db, d, now, viewer_student) for d in drops]
 
 
-def get_drop(db: Session, drop_id: int) -> DropOut:
+def get_drop(
+    db: Session, drop_id: int, now: datetime, viewer_student: Student | None = None
+) -> DropOut:
     drop = db.get(GroupDrop, drop_id)
     if drop is None:
         raise AppError(NOT_FOUND, "Drop not found.", 404)
-    return _drop_out(db, drop)
+    return _drop_out(db, drop, now, viewer_student)
 
 
 def create_drop(db: Session, payload: DropCreateRequest, now: datetime) -> DropOut:
@@ -127,12 +236,10 @@ def create_drop(db: Session, payload: DropCreateRequest, now: datetime) -> DropO
     db.add(drop)
     db.commit()
     db.refresh(drop)
-    return _drop_out(db, drop)
+    return _drop_out(db, drop, now)
 
 
-def _subtotals(
-    db: Session, participants: list[DropParticipant]
-) -> dict[int, int]:
+def _subtotals(db: Session, participants: list[DropParticipant]) -> dict[int, int]:
     subtotals: dict[int, int] = defaultdict(int)
     if not participants:
         return subtotals
@@ -158,26 +265,19 @@ def _bill_lines(db: Session, drop_id: int) -> list[drops_engine.DropBillLine]:
     )
 
 
-def join_drop(
-    db: Session, student: Student, drop_id: int, payload: DropJoinRequest, now: datetime
-) -> DropJoinOut:
+def _load_joinable_drop(db: Session, student: Student, drop_id: int) -> GroupDrop:
     drop = db.get(GroupDrop, drop_id)
     if drop is None:
         raise AppError(NOT_FOUND, "Drop not found.", 404)
     pickup = db.get(PickupPoint, drop.pickup_point_id)
     if pickup is None or pickup.campus_id != student.campus_id:
         raise AppError(NOT_FOUND, "Drop not found.", 404)
-    existing = db.scalar(
-        select(DropParticipant.id).where(
-            DropParticipant.drop_id == drop.id, DropParticipant.student_id == student.id
-        )
-    )
-    if existing is not None:
-        raise AppError("ALREADY_JOINED", "You have already joined this drop.", 409)
-    block = drops_engine.join_block_reason(drop.status, drop.cutoff_at, now)
-    if block is not None:
-        raise AppError(DROP_CLOSED, "This drop is closed and no longer accepts joins.", 409)
+    return drop
 
+
+def _validate_join_items(
+    db: Session, drop: GroupDrop, payload: DropJoinRequest
+) -> dict[int, Meal]:
     meal_ids = [item.meal_id for item in payload.items]
     meals = {m.id: m for m in db.scalars(select(Meal).where(Meal.id.in_(meal_ids)))}
     for item in payload.items:
@@ -188,7 +288,109 @@ def join_drop(
                 f"Meal {item.meal_id} is not offered by this drop's provider.",
                 400,
             )
+    return meals
 
+
+def _preview_denied(
+    db: Session, student: Student, drop: GroupDrop, reason: str, message: str
+) -> DropJoinPreviewOut:
+    participants = _participants(db, drop.id)
+    count = len(participants)
+    wallet_before = _student_wallet_total(db, student.id)
+    return DropJoinPreviewOut(
+        drop_id=drop.id,
+        allowed=False,
+        reason=reason,
+        message=message,
+        subtotal_paise=0,
+        discount_paise=0,
+        delivery_fee_share_paise=0,
+        delivery_fee_paise=get_settings().drop_delivery_fee_paise,
+        payable_paise=0,
+        wallet_total_before_paise=wallet_before,
+        wallet_applied_paise=0,
+        payable_after_wallet_paise=0,
+        wallet_total_after_paise=wallet_before,
+        participants_after_join=count,
+        progress_after_join=_progress_out(count),
+        tiers=_tiers_out(),
+    )
+
+
+def preview_join(
+    db: Session,
+    student: Student,
+    drop_id: int,
+    payload: DropJoinRequest,
+    now: datetime,
+) -> DropJoinPreviewOut:
+    drop = _load_joinable_drop(db, student, drop_id)
+    existing = db.scalar(
+        select(DropParticipant.id).where(
+            DropParticipant.drop_id == drop.id, DropParticipant.student_id == student.id
+        )
+    )
+    if existing is not None:
+        return _preview_denied(
+            db, student, drop, "ALREADY_JOINED", ALREADY_JOINED_MESSAGE
+        )
+    block = drops_engine.join_block_reason(drop.status, drop.cutoff_at, now)
+    if block is not None:
+        return _preview_denied(db, student, drop, block, DROP_CLOSED_MESSAGE)
+
+    meals = _validate_join_items(db, drop, payload)
+    participants = _participants(db, drop.id)
+    subtotals = _subtotals(db, participants)
+    subtotal_paise = sum(item.qty * meals[item.meal_id].price_paise for item in payload.items)
+    prospective = [
+        drops_engine.BillParticipant(participant_id=p.id, subtotal_paise=subtotals[p.id])
+        for p in participants
+    ]
+    prospective.append(
+        drops_engine.BillParticipant(participant_id=-1, subtotal_paise=subtotal_paise)
+    )
+    line = next(
+        line for line in drops_engine.compute_bill(prospective) if line.participant_id == -1
+    )
+    wallet_before = _student_wallet_total(db, student.id)
+    wallet_applied = min(wallet_before, line.payable_paise)
+    participants_after = len(participants) + 1
+    return DropJoinPreviewOut(
+        drop_id=drop.id,
+        allowed=True,
+        reason="",
+        message="",
+        subtotal_paise=line.subtotal_paise,
+        discount_paise=line.discount_paise,
+        delivery_fee_share_paise=line.delivery_fee_share_paise,
+        delivery_fee_paise=get_settings().drop_delivery_fee_paise,
+        payable_paise=line.payable_paise,
+        wallet_total_before_paise=wallet_before,
+        wallet_applied_paise=wallet_applied,
+        payable_after_wallet_paise=line.payable_paise - wallet_applied,
+        wallet_total_after_paise=wallet_before - wallet_applied,
+        participants_after_join=participants_after,
+        progress_after_join=_progress_out(participants_after),
+        tiers=_tiers_out(),
+    )
+
+
+def join_drop(
+    db: Session, student: Student, drop_id: int, payload: DropJoinRequest, now: datetime
+) -> DropJoinOut:
+    drop = _load_joinable_drop(db, student, drop_id)
+    existing = db.scalar(
+        select(DropParticipant.id).where(
+            DropParticipant.drop_id == drop.id, DropParticipant.student_id == student.id
+        )
+    )
+    if existing is not None:
+        raise AppError("ALREADY_JOINED", ALREADY_JOINED_MESSAGE, 409)
+    block = drops_engine.join_block_reason(drop.status, drop.cutoff_at, now)
+    if block is not None:
+        raise AppError(DROP_CLOSED, DROP_CLOSED_MESSAGE, 409)
+
+    meals = _validate_join_items(db, drop, payload)
     participant = DropParticipant(drop_id=drop.id, student_id=student.id, joined_at=now)
     db.add(participant)
     db.flush()
@@ -233,7 +435,7 @@ def join_drop(
         ),
         wallet_applied_paise=wallet_applied,
         payable_after_wallet_paise=line.payable_paise - wallet_applied,
-        drop=_drop_out(db, drop),
+        drop=_drop_out(db, drop, now, student),
     )
 
 
@@ -257,4 +459,4 @@ def advance_drop(db: Session, drop_id: int, now: datetime) -> DropOut:
             order.status = "delivered"
             order.delivered_at = now
     db.commit()
-    return _drop_out(db, drop)
+    return _drop_out(db, drop, now)

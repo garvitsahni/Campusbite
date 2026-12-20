@@ -60,6 +60,22 @@ const defaultShots = [
   { name: "mess-skip-credit-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true, action: "mess-skip-credit", viewportOnly: true },
   { name: "mess-pause-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true, action: "mess-pause", viewportOnly: true },
   { name: "mess-error-390-light", route: "/mess", ...MOBILE, theme: "light", auth: true, offline: true },
+  // Campus Drops (read-only: preview endpoint only, no join mutation)
+  { name: "drops-390-light", route: "/drops", ...MOBILE, theme: "light", auth: true },
+  { name: "drops-390-dark", route: "/drops", ...MOBILE, theme: "dark", auth: true },
+  { name: "drops-1280-light", route: "/drops", ...DESKTOP, theme: "light", auth: true },
+  { name: "drops-error-390-light", route: "/drops", ...MOBILE, theme: "light", auth: true, offline: true },
+  { name: "drops-drop-b-before-390-light", route: "/drops/2", ...MOBILE, theme: "light", auth: true },
+  { name: "drops-drop-b-before-1280-light", route: "/drops/2", ...DESKTOP, theme: "light", auth: true },
+  { name: "drops-drop-b-join-confirm-390-light", route: "/drops/2", ...MOBILE, theme: "light", auth: true, action: "drop-join-confirm", viewportOnly: true },
+  { name: "drops-drop-b-join-confirm-1280-light", route: "/drops/2", ...DESKTOP, theme: "light", auth: true, action: "drop-join-confirm", viewportOnly: true },
+  { name: "drops-closed-390-light", route: "/drops/3", ...MOBILE, theme: "light", auth: true },
+  { name: "drops-pass-390-light", route: "/drops/1", ...MOBILE, theme: "light", auth: true },
+  { name: "drops-pass-1280-light", route: "/drops/1", ...DESKTOP, theme: "light", auth: true },
+  // Ops drop lifecycle controls (confirm sheet is opened, not confirmed)
+  { name: "ops-390-light", route: "/ops", ...MOBILE, theme: "light", auth: true },
+  { name: "ops-1280-light", route: "/ops", ...DESKTOP, theme: "light", auth: true },
+  { name: "ops-advance-confirm-390-light", route: "/ops", ...MOBILE, theme: "light", auth: true, action: "ops-advance-confirm", viewportOnly: true },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -168,6 +184,15 @@ const actions = {
     await page.getByRole("button", { name: /^Pause plan starting/ }).click();
     await page.getByLabel("Days").fill("2");
     await page.getByRole("button", { name: "Review pause" }).click();
+    await page.getByRole("alertdialog").waitFor();
+  },
+  async "drop-join-confirm"(page) {
+    await page.getByRole("button", { name: /^Add one / }).first().click();
+    await page.getByRole("button", { name: "Review join" }).click();
+    await page.getByRole("alertdialog").waitFor();
+  },
+  async "ops-advance-confirm"(page) {
+    await page.getByRole("button", { name: /^Advance to / }).first().click();
     await page.getByRole("alertdialog").waitFor();
   },
 };
