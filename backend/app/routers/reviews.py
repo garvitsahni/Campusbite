@@ -6,10 +6,24 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_current_student, get_now
 from app.models import Student
-from app.schemas.reviews import ReviewCreatedOut, ReviewCreateRequest, ReviewListOut
+from app.schemas.reviews import (
+    ReviewCandidatesOut,
+    ReviewCreatedOut,
+    ReviewCreateRequest,
+    ReviewListOut,
+)
 from app.services import reviews as review_service
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
+
+
+@router.get("/candidates", response_model=ReviewCandidatesOut)
+def list_review_candidates(
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+) -> ReviewCandidatesOut:
+    return review_service.list_review_candidates(db, student, now)
 
 
 @router.post("", response_model=ReviewCreatedOut, status_code=201)

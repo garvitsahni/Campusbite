@@ -38,17 +38,6 @@ function StubPage({ eyebrow, title, description, phase }: StubPageProps) {
   );
 }
 
-export function ReviewComposerPage() {
-  return (
-    <StubPage
-      eyebrow="Campus Food Pulse"
-      title="Review composer"
-      description="Rate a delivered meal on taste, portion and value (1–5) with optional text. The eligibility engine decides who can review, and safety-flagged reviews go to the moderation channel instead of being published."
-      phase="Phase 5.4"
-    />
-  );
-}
-
 export function FitFuelPage() {
   return (
     <StubPage

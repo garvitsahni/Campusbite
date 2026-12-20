@@ -448,6 +448,25 @@ export interface ReviewListParams {
   meal_id?: number;
 }
 
+export interface ReviewCandidate {
+  order_item_id: number;
+  meal_id: number;
+  meal_name: string;
+  provider_id: number;
+  provider_name: string;
+  delivered_at: string;
+  order_source: string;
+  eligible: boolean;
+  reason: string;
+  already_reviewed: boolean;
+  review_status: ReviewStatus | null;
+}
+
+export interface ReviewCandidates {
+  review_window_hours: number;
+  candidates: ReviewCandidate[];
+}
+
 // --- AI contract types (implemented in Phase 6) -----------------------------
 
 export type SearchFilters = {
@@ -724,6 +743,8 @@ export const api = {
     request<ReviewCreated>("/reviews", { method: "POST", body: payload }),
   getReviews: (params: ReviewListParams = {}, signal?: AbortSignal) =>
     request<ReviewList>("/reviews", { query: { ...params }, signal }),
+  getReviewCandidates: (signal?: AbortSignal) =>
+    request<ReviewCandidates>("/reviews/candidates", { signal }),
 
   // fitfuel
   getFitFuel: (params: FitFuelParams = {}, signal?: AbortSignal) =>

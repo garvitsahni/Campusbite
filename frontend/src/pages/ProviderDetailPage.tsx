@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Chip } from "../components/Chip";
 import { EmptyState } from "../components/EmptyState";
@@ -15,11 +17,18 @@ import {
   type Meal,
   type MealSlot,
   type ProviderDetail,
+  type Rating,
+  type Review,
 } from "../lib/api";
 import { SLOT_LABEL } from "../lib/calendar";
 import { DIET_LABEL, providerKindLabel } from "../lib/catalog";
 import { describeError, errorCode } from "../lib/errors";
-import { formatDistance, formatPaise, pluralize } from "../lib/format";
+import {
+  formatDistance,
+  formatIstDate,
+  formatPaise,
+  pluralize,
+} from "../lib/format";
 
 const SLOT_SEQUENCE: MealSlot[] = ["breakfast", "lunch", "snack", "dinner"];
 
@@ -161,6 +170,184 @@ function ProviderHero({
   );
 }
 
+const VISIBLE_REVIEWS = 5;
+
+function ReviewStarIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-3.5 w-3.5 shrink-0 text-warning"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6 6 20.9l1.3-6.7-5-4.7 6.8-.8L12 2.5z" />
+    </svg>
+  );
+}
+
+function ReviewCard({ review }: { review: Review }) {
+  return (
+    <Card className="space-y-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-text">{review.student_name}</p>
+          <p className="text-xs leading-relaxed text-muted">
+            {review.meal_name} · {formatIstDate(review.created_at)}
+          </p>
+        </div>
+        <span
+          role="img"
+          aria-label={`Overall ${review.overall.toFixed(1)} out of 5`}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5"
+        >
+          <ReviewStarIcon />
+          <span className="num text-sm font-semibold text-text">
+            {review.overall.toFixed(1)}
+          </span>
+          <span className="text-xs text-muted">/5</span>
+        </span>
+      </div>
+      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <div className="flex items-baseline gap-1">
+          <dt>Taste</dt>
+          <dd className="num font-medium text-text">{review.taste}/5</dd>
+        </div>
+        <div className="flex items-baseline gap-1">
+          <dt>Portion</dt>
+          <dd className="num font-medium text-text">{review.portion}/5</dd>
+        </div>
+        <div className="flex items-baseline gap-1">
+          <dt>Value</dt>
+          <dd className="num font-medium text-text">{review.value}/5</dd>
+        </div>
+      </dl>
+      {review.text && (
+        <p className="text-sm leading-relaxed text-text">{review.text}</p>
+      )}
+    </Card>
+  );
+}
+
+function ReviewsSkeleton() {
+  return (
+    <div className="space-y-3" role="status" aria-label="Loading reviews" aria-busy="true">
+      {[0, 1, 2].map((key) => (
+        <div key={key} className="rounded-card border border-border bg-surface p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+            <Skeleton className="h-6 w-16" rounded="full" />
+          </div>
+          <Skeleton className="mt-3 h-4 w-full" />
+          <Skeleton className="mt-2 h-4 w-4/5" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProviderReviews({
+  providerId,
+  providerName,
+  fallbackRating,
+}: {
+  providerId: number;
+  providerName: string;
+  fallbackRating: Rating | null;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const reviewsQuery = useQuery({
+    queryKey: ["reviews", "provider", providerId],
+    queryFn: ({ signal }) => api.getReviews({ provider_id: providerId }, signal),
+  });
+
+  const reviews = reviewsQuery.data?.reviews ?? [];
+  const visible = showAll ? reviews : reviews.slice(0, VISIBLE_REVIEWS);
+  const rating = reviewsQuery.data?.provider_rating ?? fallbackRating;
+
+  return (
+    <section id="reviews" aria-labelledby="reviews-heading" className="scroll-mt-4 space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Campus Food Pulse
+          </p>
+          <h2
+            id="reviews-heading"
+            className="mt-1 font-display text-2xl font-semibold leading-tight text-text"
+          >
+            Verified reviews
+          </h2>
+        </div>
+        <LinkButton to="/reviews/new" variant="secondary" size="sm">
+          Write a review
+        </LinkButton>
+      </div>
+
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <RatingBadge rating={rating} />
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+            Bayesian campus score from published reviews only. Held food-safety
+            reports are never shown here.
+          </p>
+        </div>
+        {reviewsQuery.data && (
+          <p className="num shrink-0 text-xs text-muted">
+            {pluralize(reviews.length, "published review")}
+          </p>
+        )}
+      </Card>
+
+      {reviewsQuery.isPending ? (
+        <ReviewsSkeleton />
+      ) : reviewsQuery.isError ? (
+        <ErrorState
+          title="Couldn't load reviews"
+          message={describeError(reviewsQuery.error)}
+          code={errorCode(reviewsQuery.error)}
+          onRetry={() => void reviewsQuery.refetch()}
+        />
+      ) : reviews.length === 0 ? (
+        <EmptyState
+          title="No published reviews yet"
+          description={`${providerName} hasn't received a published student review yet.`}
+          action={
+            <LinkButton to="/reviews/new" variant="secondary" size="sm">
+              Write a review
+            </LinkButton>
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          <ul className="space-y-3">
+            {visible.map((review) => (
+              <li key={review.id}>
+                <ReviewCard review={review} />
+              </li>
+            ))}
+          </ul>
+          {reviews.length > VISIBLE_REVIEWS && (
+            <Button
+              variant="secondary"
+              size="sm"
+              fullWidth
+              onClick={() => setShowAll((previous) => !previous)}
+            >
+              {showAll ? "Show fewer reviews" : `Show all ${reviews.length} reviews`}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Provider detail (PRD F2): seeded kitchen info + full menu with nutrition sources. */
 export default function ProviderDetailPage() {
   const { providerId } = useParams();
@@ -295,6 +482,13 @@ export default function ProviderDetailPage() {
               </div>
             )}
           </section>
+
+          <ProviderReviews
+            key={numericId}
+            providerId={numericId}
+            providerName={provider.name}
+            fallbackRating={provider.rating}
+          />
 
           <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted">
             Ratings use a Bayesian campus average of verified student reviews; kitchens with

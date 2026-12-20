@@ -10,19 +10,15 @@ import OnboardingPage from "./pages/OnboardingPage";
 import OpsPage from "./pages/OpsPage";
 import PlanBuilderPage from "./pages/PlanBuilderPage";
 import ProviderDetailPage from "./pages/ProviderDetailPage";
-import {
-  FitFuelPage,
-  MorePage,
-  NotFoundPage,
-  ReviewComposerPage,
-} from "./pages/Stubs";
+import ReviewComposerPage from "./pages/ReviewComposerPage";
+import { FitFuelPage, MorePage, NotFoundPage } from "./pages/Stubs";
 import StyleguidePage from "./pages/StyleguidePage";
 
 /**
  * Route table for every page in the DESIGN_SYSTEM.md inventory. Onboarding,
- * Home, Discover, Provider detail, Virtual Mess, Campus Drops and the Ops drop
- * controls are live from Phase 5; the remaining screens get their real content
- * in later phases.
+ * Home, Discover, Provider detail with reviews, Virtual Mess, Campus Drops,
+ * Food Pulse and the Ops drop controls are live from Phase 5; FitFuel gets its
+ * real content in Phase 5.5.
  */
 export default function App() {
   return (

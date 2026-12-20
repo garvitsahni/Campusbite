@@ -76,6 +76,14 @@ const defaultShots = [
   { name: "ops-390-light", route: "/ops", ...MOBILE, theme: "light", auth: true },
   { name: "ops-1280-light", route: "/ops", ...DESKTOP, theme: "light", auth: true },
   { name: "ops-advance-confirm-390-light", route: "/ops", ...MOBILE, theme: "light", auth: true, action: "ops-advance-confirm", viewportOnly: true },
+  // Food Pulse review composer (read-only: form states only, no review mutation)
+  { name: "reviews-composer-signedout-390-light", route: "/reviews/new", ...MOBILE, theme: "light" },
+  { name: "reviews-composer-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true },
+  { name: "reviews-composer-390-dark", route: "/reviews/new", ...MOBILE, theme: "dark", auth: true },
+  { name: "reviews-composer-1280-light", route: "/reviews/new", ...DESKTOP, theme: "light", auth: true },
+  { name: "reviews-composer-filled-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true, action: "review-fill-form" },
+  { name: "reviews-composer-ineligible-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true, action: "review-select-ineligible" },
+  { name: "reviews-composer-error-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true, offline: true },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -194,6 +202,28 @@ const actions = {
   async "ops-advance-confirm"(page) {
     await page.getByRole("button", { name: /^Advance to / }).first().click();
     await page.getByRole("alertdialog").waitFor();
+  },
+  async "review-fill-form"(page) {
+    await page
+      .getByRole("radiogroup", { name: "Taste" })
+      .getByRole("radio", { name: /^5 out of 5/ })
+      .click();
+    await page
+      .getByRole("radiogroup", { name: "Portion" })
+      .getByRole("radio", { name: /^4 out of 5/ })
+      .click();
+    await page
+      .getByRole("radiogroup", { name: "Value" })
+      .getByRole("radio", { name: /^5 out of 5/ })
+      .click();
+    await page.getByLabel(/Notes/).fill("Fresh, hot and filling.");
+  },
+  async "review-select-ineligible"(page) {
+    await page
+      .getByRole("radio", { name: /Outside 72-hour window/ })
+      .first()
+      .check();
+    await page.waitForTimeout(200);
   },
 };
 

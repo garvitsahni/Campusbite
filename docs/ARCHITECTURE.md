@@ -79,6 +79,7 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | POST | /admin/drops/{id}/advance | simulated status change |
 | POST | /reviews | create (eligibility engine decides) |
 | GET | /reviews?provider_id\|meal_id | published only |
+| GET | /reviews/candidates | signed-in student's delivered items + engine eligibility (Phase 5.4) |
 | GET | /fitfuel?min_protein&max_cal&max_price&diet&sort | ranked meals |
 | POST | /ai/search | NL → filters (+ results) |
 | GET | /ai/summary/{provider_id} | review summary |
@@ -103,6 +104,13 @@ The Drops screens never compute a discount, fee share, participant count or join
 - `POST /drops/{id}/join-preview` requires a bearer token, validates the same `{items: [{meal_id, qty}]}` body and campus membership as join, and returns `DropJoinPreviewOut {drop_id, allowed, reason, message, subtotal_paise, discount_paise, delivery_fee_share_paise, delivery_fee_paise, payable_paise, wallet_total_before_paise, wallet_applied_paise, payable_after_wallet_paise, wallet_total_after_paise, participants_after_join, progress_after_join, tiers, simulated}`. It is read-only and uses the same drop engine bill computation (with a prospective `participant_id=-1`) as the real join. A closed drop or an already-joined student returns HTTP 200 with `allowed=false`, the block reason/message and zeroed bill lines; invalid meals return HTTP 400 `INVALID_MEAL`; a drop outside the student's campus returns 404.
 - `POST /drops/{id}/join` keeps its existing contract. On success the returned `drop` includes the new `viewer`. The prototype UI's QR pass encodes `campusbite://collect/drop/{dropId}/participant/{participantId}` and is generated entirely client-side; delivery status is simulated and always paired with a `Simulated` badge.
 - `POST /admin/drops/{id}/advance` has no auth in the prototype and remains the only status-mutation endpoint. Its control lives only on `/ops`; the read-only metrics dashboard and moderation queue remain Phase 7.
+
+### Food Pulse contract (Phase 5.4)
+The review composer never guesses which delivered items are reviewable or what happens to safety-flagged text. `GET /reviews/candidates` requires the student's bearer token and returns `ReviewCandidatesOut {review_window_hours, candidates[]}` for that student's delivered orders, newest delivery first. Each `ReviewCandidateOut` carries `order_item_id, meal_id, meal_name, provider_id, provider_name, delivered_at, order_source, eligible, reason, already_reviewed, review_status`. `eligible` and `reason` come from `engines/reviews.decide_eligibility` (`reason="ok"` or `REVIEW_NOT_ELIGIBLE`), so a meal already reviewed (published or held) is no longer eligible. The composer still allows selecting an ineligible delivered item and submitting it so the server-side refusal is demonstrated.
+
+- `POST /reviews` keeps HTTP 201 for both published and held-for-safety outcomes with `ReviewCreatedOut {review_id, status, published, needs_report, message}`. A held review's message begins with the exact student-facing phrase `Sent to the food-safety reporting channel` and states that it will not be shown publicly; it creates a `ReviewReport` and never appears in `GET /reviews` or in provider ratings.
+- An ineligible submission (outside `REVIEW_WINDOW_HOURS`, already reviewed, or another student's item) returns 403 `REVIEW_NOT_ELIGIBLE` with the explanation `"You can review a delivered meal once, within 72 hours of delivery."`.
+- `GET /reviews?provider_id=…` returns published reviews only with `provider_rating`; the provider detail page renders that list, its `RatingBadge` (showing "New" under 3 published reviews) and loading/empty/error states. The AI-written summary is Phase 6 scope.
 
 ## 5. Business rules (engines) — each needs unit tests
 

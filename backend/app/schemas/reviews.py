@@ -41,3 +41,22 @@ class ReviewOut(BaseModel):
 class ReviewListOut(BaseModel):
     provider_rating: RatingOut | None = None
     reviews: list[ReviewOut]
+
+
+class ReviewCandidateOut(BaseModel):
+    order_item_id: int
+    meal_id: int
+    meal_name: str
+    provider_id: int
+    provider_name: str
+    delivered_at: datetime
+    order_source: str
+    eligible: bool
+    reason: str
+    already_reviewed: bool
+    review_status: str | None = None
+
+
+class ReviewCandidatesOut(BaseModel):
+    review_window_hours: int
+    candidates: list[ReviewCandidateOut]

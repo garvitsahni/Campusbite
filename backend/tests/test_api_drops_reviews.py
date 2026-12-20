@@ -449,7 +449,9 @@ def test_review_old_delivery_rejected(client, aarav, db):
         headers=headers,
     )
     assert response.status_code == 403
-    assert response.json()["error"]["code"] == "REVIEW_NOT_ELIGIBLE"
+    error = response.json()["error"]
+    assert error["code"] == "REVIEW_NOT_ELIGIBLE"
+    assert "within 72 hours" in error["message"]
 
 
 def test_duplicate_review_rejected(client, aarav, db):
@@ -509,6 +511,7 @@ def test_review_with_safety_keyword_is_held_and_not_published(client, aarav, db)
     assert body["status"] == "held_for_safety"
     assert body["published"] is False
     assert body["needs_report"] is True
+    assert "Sent to the food-safety reporting channel" in body["message"]
     db.expire_all()
     review = db.get(Review, body["review_id"])
     assert review.status == "held_for_safety"
@@ -519,6 +522,70 @@ def test_review_with_safety_keyword_is_held_and_not_published(client, aarav, db)
     assert all(r["text"] is None or "insect" not in r["text"].lower() for r in listed["reviews"])
     assert listed["provider_rating"] == before
     assert client.get(f"/api/providers/{meal.provider_id}").json()["rating"] == before
+
+
+def test_review_candidates_requires_auth(client):
+    response = client.get("/api/reviews/candidates")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_review_candidates_lists_delivered_items_with_eligibility(client, aarav, db):
+    _token, headers, student = aarav
+    response = client.get("/api/reviews/candidates", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["review_window_hours"] == 72
+    candidates = body["candidates"]
+    assert candidates
+
+    delivered = [candidate["delivered_at"] for candidate in candidates]
+    assert delivered == sorted(delivered, reverse=True)
+
+    own_item_ids = {
+        item_id
+        for (item_id,) in db.query(OrderItem.id)
+        .join(Order, OrderItem.order_id == Order.id)
+        .filter(Order.student_id == student["id"], Order.delivered_at.is_not(None))
+        .all()
+    }
+    assert {candidate["order_item_id"] for candidate in candidates} == own_item_ids
+
+    eligible = [candidate for candidate in candidates if candidate["eligible"]]
+    ineligible = [candidate for candidate in candidates if not candidate["eligible"]]
+    assert eligible and ineligible
+    for candidate in eligible:
+        assert candidate["reason"] == "ok"
+        assert candidate["already_reviewed"] is False
+        assert candidate["review_status"] is None
+        assert candidate["meal_name"] and candidate["provider_name"]
+    for candidate in ineligible:
+        assert candidate["reason"] == "REVIEW_NOT_ELIGIBLE"
+
+    chosen = eligible[0]
+    created = client.post(
+        "/api/reviews",
+        json={
+            "order_item_id": chosen["order_item_id"],
+            "taste": 5,
+            "portion": 4,
+            "value": 5,
+            "text": "Great meal",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+
+    refreshed = client.get("/api/reviews/candidates", headers=headers).json()
+    match = next(
+        candidate
+        for candidate in refreshed["candidates"]
+        if candidate["order_item_id"] == chosen["order_item_id"]
+    )
+    assert match["eligible"] is False
+    assert match["reason"] == "REVIEW_NOT_ELIGIBLE"
+    assert match["already_reviewed"] is True
+    assert match["review_status"] == "published"
 
 
 def test_list_reviews_only_published_and_filters(client, db):

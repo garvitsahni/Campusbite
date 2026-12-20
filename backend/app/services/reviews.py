@@ -7,10 +7,13 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.engines import reviews as review_engine
 from app.errors import NOT_FOUND, REVIEW_NOT_ELIGIBLE, AppError
 from app.models import Meal, Order, OrderItem, Provider, Review, ReviewReport, Student
 from app.schemas.reviews import (
+    ReviewCandidateOut,
+    ReviewCandidatesOut,
     ReviewCreatedOut,
     ReviewCreateRequest,
     ReviewListOut,
@@ -72,7 +75,7 @@ def create_review(
     message = (
         "Thanks! Your review is published."
         if published
-        else "Your review was held for safety review because it mentions a possible safety issue. It will not be published as a rating."
+        else "Sent to the food-safety reporting channel. Your review is held for safety review and will not be shown publicly."
     )
     return ReviewCreatedOut(
         review_id=review.id,
@@ -80,6 +83,52 @@ def create_review(
         published=published,
         needs_report=verdict.needs_report,
         message=message,
+    )
+
+
+def list_review_candidates(
+    db: Session, student: Student, now: datetime
+) -> ReviewCandidatesOut:
+    """The signed-in student's delivered items with the engine's eligibility verdict."""
+    rows = db.execute(
+        select(Order, OrderItem, Meal, Provider, Review)
+        .join(OrderItem, OrderItem.order_id == Order.id)
+        .join(Meal, OrderItem.meal_id == Meal.id)
+        .join(Provider, Meal.provider_id == Provider.id)
+        .outerjoin(Review, Review.order_item_id == OrderItem.id)
+        .where(Order.student_id == student.id, Order.delivered_at.is_not(None))
+        .order_by(Order.delivered_at.desc(), OrderItem.id.desc())
+    ).all()
+
+    candidates: list[ReviewCandidateOut] = []
+    for order, item, meal, provider, review in rows:
+        assert order.delivered_at is not None
+        decision = review_engine.decide_eligibility(
+            review_engine.EligibilityCheck(
+                order_item_id=item.id,
+                delivered_at=order.delivered_at,
+                already_reviewed=review is not None,
+                now=now,
+            )
+        )
+        candidates.append(
+            ReviewCandidateOut(
+                order_item_id=item.id,
+                meal_id=meal.id,
+                meal_name=meal.name,
+                provider_id=provider.id,
+                provider_name=provider.name,
+                delivered_at=order.delivered_at,
+                order_source=order.source,
+                eligible=decision.eligible,
+                reason=decision.reason,
+                already_reviewed=review is not None,
+                review_status=review.status if review is not None else None,
+            )
+        )
+    return ReviewCandidatesOut(
+        review_window_hours=get_settings().review_window_hours,
+        candidates=candidates,
     )
 
 
