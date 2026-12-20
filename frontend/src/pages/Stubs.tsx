@@ -8,47 +8,6 @@ import { DIET_LABEL } from "../lib/catalog";
 import { formatPaise } from "../lib/format";
 import { useSession } from "../lib/session";
 
-interface StubPageProps {
-  eyebrow: string;
-  title: string;
-  description: string;
-  phase: string;
-}
-
-/** Temporary placeholder for pages that ship in a later phase. No mock data. */
-function StubPage({ eyebrow, title, description, phase }: StubPageProps) {
-  return (
-    <section className="space-y-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{eyebrow}</p>
-        <h1 className="mt-1 font-display text-[32px] font-semibold leading-tight text-text">
-          {title}
-        </h1>
-      </div>
-      <Card raised>
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-text">Screen stub</p>
-          <span className="rounded-full border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-text">
-            {phase}
-          </span>
-        </div>
-        <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
-      </Card>
-    </section>
-  );
-}
-
-export function FitFuelPage() {
-  return (
-    <StubPage
-      eyebrow="Protein per rupee"
-      title="FitFuel"
-      description="Filter by calories, protein, price and diet, and rank meals by protein-per-rupee with a source label on every nutrition number."
-      phase="Phase 5.5"
-    />
-  );
-}
-
 const MORE_LINKS = [
   { to: "/fitfuel", label: "FitFuel", note: "Protein-per-rupee discovery" },
   { to: "/reviews/new", label: "Write a review", note: "Campus Food Pulse" },

@@ -4,6 +4,7 @@ import { AppShell } from "./components/AppShell";
 import DiscoverPage from "./pages/DiscoverPage";
 import DropDetailPage from "./pages/DropDetailPage";
 import DropsPage from "./pages/DropsPage";
+import FitFuelPage from "./pages/FitFuelPage";
 import HomePage from "./pages/HomePage";
 import MyMessPage from "./pages/MyMessPage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -11,14 +12,14 @@ import OpsPage from "./pages/OpsPage";
 import PlanBuilderPage from "./pages/PlanBuilderPage";
 import ProviderDetailPage from "./pages/ProviderDetailPage";
 import ReviewComposerPage from "./pages/ReviewComposerPage";
-import { FitFuelPage, MorePage, NotFoundPage } from "./pages/Stubs";
+import { MorePage, NotFoundPage } from "./pages/Stubs";
 import StyleguidePage from "./pages/StyleguidePage";
 
 /**
  * Route table for every page in the DESIGN_SYSTEM.md inventory. Onboarding,
  * Home, Discover, Provider detail with reviews, Virtual Mess, Campus Drops,
- * Food Pulse and the Ops drop controls are live from Phase 5; FitFuel gets its
- * real content in Phase 5.5.
+ * Food Pulse, FitFuel and the Ops drop controls are live from Phase 5; the AI
+ * features and the read-only metrics dashboard arrive in Phases 6–7.
  */
 export default function App() {
   return (

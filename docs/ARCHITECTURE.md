@@ -112,6 +112,14 @@ The review composer never guesses which delivered items are reviewable or what h
 - An ineligible submission (outside `REVIEW_WINDOW_HOURS`, already reviewed, or another student's item) returns 403 `REVIEW_NOT_ELIGIBLE` with the explanation `"You can review a delivered meal once, within 72 hours of delivery."`.
 - `GET /reviews?provider_id=…` returns published reviews only with `provider_rating`; the provider detail page renders that list, its `RatingBadge` (showing "New" under 3 published reviews) and loading/empty/error states. The AI-written summary is Phase 6 scope.
 
+### FitFuel contract (Phase 5.5)
+The FitFuel screen never computes ratios, rankings or filter verdicts in the browser. `GET /fitfuel` accepts `campus_id`, `min_protein` (g), `max_cal`, `max_price` (paise), `diet`, `sort` (`protein_per_rupee` | `price` | `protein`) and `exclude_estimates`; an invalid sort returns 422 `VALIDATION_ERROR` and an unknown campus returns 404. Each returned item includes `protein_per_rupee` (null when `protein_g` is null and always ranked last), `estimated` (`nutrition_source == "estimate"`) and `nutrition_source`.
+
+- The page defaults to the signed-in student's campus and profile diet, gates signed-out visitors with an onboarding CTA, and renders the API order directly; filters, tie-breaks and estimate exclusion stay in `engines/fitfuel.py`.
+- Every card shows `NutritionRow` with its `SourceBadge` ("Provider data" / "Estimated"). A meal with null protein shows "No ratio for this meal" and protein as an em dash, never a guessed ratio.
+- Quick chips set only `max_price` (`Best protein under ₹100` → 10000 paise) while keeping the `protein_per_rupee` sort and the profile diet; diet, price, protein and calorie filters are AND-combined by the API.
+- The natural-language search input renders disabled with "Coming in the AI phase" until Phase 6 wires `POST /ai/search`.
+
 ## 5. Business rules (engines) — each needs unit tests
 
 ### 5.1 Pricing & subscription (`engines/pricing.py`, `engines/subscription.py`)

@@ -84,6 +84,17 @@ const defaultShots = [
   { name: "reviews-composer-filled-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true, action: "review-fill-form" },
   { name: "reviews-composer-ineligible-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true, action: "review-select-ineligible" },
   { name: "reviews-composer-error-390-light", route: "/reviews/new", ...MOBILE, theme: "light", auth: true, offline: true },
+  // FitFuel (read-only: filters, quick picks and toggle only, no mutations)
+  { name: "fitfuel-signedout-390-light", route: "/fitfuel", ...MOBILE, theme: "light" },
+  { name: "fitfuel-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true },
+  { name: "fitfuel-390-dark", route: "/fitfuel", ...MOBILE, theme: "dark", auth: true },
+  { name: "fitfuel-1280-light", route: "/fitfuel", ...DESKTOP, theme: "light", auth: true },
+  { name: "fitfuel-quick-under100-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-quick-under100" },
+  { name: "fitfuel-exclude-estimates-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-exclude-estimates" },
+  { name: "fitfuel-filters-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-filters" },
+  { name: "fitfuel-null-ratio-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-null-ratio" },
+  { name: "fitfuel-empty-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-empty" },
+  { name: "fitfuel-error-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, offline: true },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -224,6 +235,49 @@ const actions = {
       .first()
       .check();
     await page.waitForTimeout(200);
+  },
+  async "fitfuel-quick-under100"(page) {
+    await page.getByRole("button", { name: "Best protein under ₹100", exact: true }).click();
+    await page.getByText(/\d+ meals? match your filters/).waitFor();
+    await page
+      .getByText("Updating…")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    await page.waitForTimeout(450);
+  },
+  async "fitfuel-exclude-estimates"(page) {
+    await page.getByRole("switch", { name: /Exclude estimates/ }).click();
+    await page.getByText(/\d+ meals? match your filters/).waitFor();
+    await page
+      .getByText("Updating…")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    await page.waitForTimeout(450);
+  },
+  async "fitfuel-filters"(page) {
+    await page.getByLabel(/Max price/).fill("150");
+    await page.getByLabel(/Min protein/).fill("20");
+    await page.getByLabel(/Max calories/).fill("650");
+    await page.getByText("26 meals match your filters").waitFor();
+    await page
+      .getByText("Updating…")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    await page.waitForTimeout(450);
+  },
+  async "fitfuel-null-ratio"(page) {
+    await page.getByLabel(/Max calories/).fill("200");
+    await page.getByText(/8 meals match your filters/).waitFor();
+    await page
+      .getByText("Updating…")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    await page.waitForTimeout(450);
+  },
+  async "fitfuel-empty"(page) {
+    await page.getByLabel(/Min protein/).fill("60");
+    await page.getByText("No meals match these filters").waitFor();
+    await page.waitForTimeout(450);
   },
 };
 
