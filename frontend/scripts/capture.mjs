@@ -72,9 +72,10 @@ const defaultShots = [
   { name: "drops-closed-390-light", route: "/drops/3", ...MOBILE, theme: "light", auth: true },
   { name: "drops-pass-390-light", route: "/drops/1", ...MOBILE, theme: "light", auth: true },
   { name: "drops-pass-1280-light", route: "/drops/1", ...DESKTOP, theme: "light", auth: true },
-  // Ops drop lifecycle controls (confirm sheet is opened, not confirmed)
+  // Ops dashboard, moderation queue and drop lifecycle controls (confirm sheet is opened, not confirmed)
   { name: "ops-390-light", route: "/ops", ...MOBILE, theme: "light", auth: true },
   { name: "ops-1280-light", route: "/ops", ...DESKTOP, theme: "light", auth: true },
+  { name: "ops-1280-dark", route: "/ops", ...DESKTOP, theme: "dark", auth: true },
   { name: "ops-advance-confirm-390-light", route: "/ops", ...MOBILE, theme: "light", auth: true, action: "ops-advance-confirm", viewportOnly: true },
   // Food Pulse review composer (read-only: form states only, no review mutation)
   { name: "reviews-composer-signedout-390-light", route: "/reviews/new", ...MOBILE, theme: "light" },

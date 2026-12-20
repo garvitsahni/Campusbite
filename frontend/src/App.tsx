@@ -18,8 +18,8 @@ import StyleguidePage from "./pages/StyleguidePage";
 /**
  * Route table for every page in the DESIGN_SYSTEM.md inventory. Onboarding,
  * Home, Discover, Provider detail with reviews, Virtual Mess, Campus Drops,
- * Food Pulse, FitFuel and the Ops drop controls are live from Phase 5; the AI
- * features and the read-only metrics dashboard arrive in Phases 6–7.
+ * Food Pulse, FitFuel, the AI features and the Ops dashboard with drop
+ * controls are all live.
  */
 export default function App() {
   return (

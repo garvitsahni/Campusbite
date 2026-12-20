@@ -79,6 +79,9 @@ class Settings(BaseSettings):
         "budget_fit": 0.1,
     }
 
+    # --- ops dashboard (Phase 7) ---
+    ops_window_days: int = 30
+
 
 @lru_cache
 def get_settings() -> Settings:

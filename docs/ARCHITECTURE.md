@@ -85,6 +85,7 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | GET | /ai/summary/{provider_id} | review summary |
 | GET | /ai/explain?meal_id | recommendation reason |
 | GET | /ops/metrics | aggregates for dashboard |
+| GET | /ops/moderation | held-for-safety reviews for the moderation queue (Phase 7) |
 
 Every AI response includes `"mode": "ai_assisted" | "rule_based"`. Every simulated flow response includes `"simulated": true`.
 Errors: `{ "error": { "code": "REVIEW_NOT_ELIGIBLE", "message": "..." } }` with proper HTTP status.
@@ -128,6 +129,17 @@ The FitFuel screen never computes ratios, rankings or filter verdicts in the bro
 - `GET /ai/explain?meal_id&campus_id?&diet?` → `AiExplainOut {mode, meal_id, meal_name, reason, simulated: false}`. Facts come from the deterministic `campus_ranking` (rank, candidate count, score components, weights, provider rating) plus meal facts; the model may only restate them. An unknown meal/campus, or a meal not in that campus's ranking set, returns 404. `diet` must be `veg`, `egg` or `nonveg`.
 - `POST /ai/search` with `{query, campus_id?}` → `AiSearchOut {mode, filters, results, explanation, simulated: false}`. The model must return JSON matching the strict `SearchFilters {diet, max_price_paise, min_protein_g, max_calories}` schema (`extra="forbid"`, strict types). Invalid JSON, wrong types, unknown keys or out-of-range values fall back to the regex parser in `fallbacks.py`, which handles "veg", "non veg", "egg", "under N"/"₹N"/"N rupees" (rupees → paise), "N g protein", "protein" (`AI_PROTEIN_MIN_G`, default 15 g), "high protein" (`AI_HIGH_PROTEIN_MIN_G`, default 25 g) and "N kcal/calories". Parsed filters are then applied by the deterministic FitFuel service (`protein_per_rupee` ranking); the model never returns or orders meals. A blank query → 422 and an unknown `campus_id` → 404.
 - Every AI response carries `"mode": "ai_assisted" | "rule_based"`, rendered with `AiModeBadge` on the provider detail Review summary card, the Home featured "Why this meal?" panel and the FitFuel NL search result card.
+
+### Ops contract (Phase 7)
+Every dashboard number is a deterministic aggregate over database rows; no metric is hard-coded or simulated. Day buckets are UTC calendar dates of the stored naive UTC timestamps and cover `OPS_WINDOW_DAYS` (config, default 30) days ending on `now.date()`, oldest first. Percentages are rounded to 1 decimal place and are `0.0` when the denominator is zero.
+
+- `GET /ops/metrics` → `OpsMetrics {orders_per_day[], subscription_utilization_pct, skip_rate_pct, average_rating_by_provider[], drop_fill_rate_pct, held_reviews_count, totals{students, providers, subscriptions, orders, meal_instances}}`.
+  - `orders_per_day[]` = `OpsOrdersPoint {date, orders, delivered, skipped, missed}` per day: `orders` counts `Order` rows with `placed_at` that day, `delivered` counts those with `status="delivered"`, `skipped`/`missed` count `MealInstance` rows dated that day with those statuses.
+  - `subscription_utilization_pct` = delivered meal instances ÷ completed instances (`delivered`, `skipped`, `missed`, `paused`) × 100. `skip_rate_pct` = skipped ÷ the same denominator × 100.
+  - `average_rating_by_provider[]` = `OpsProviderRating {provider_id, provider_name, rating, review_count}` for every provider ordered by id; `rating` is the reviews-engine Bayesian score rounded to 2 decimals (same as provider pages, published reviews only) and `null` when `review_count < MIN_REVIEWS_FOR_SCORE` (displayed as "New").
+  - `drop_fill_rate_pct` = share of all `GroupDrop` rows whose participant count reached at least the first `DROP_TIERS` threshold × 100.
+  - `held_reviews_count` = `Review` rows with `status="held_for_safety"`; held reviews never enter ratings or public listings.
+- `GET /ops/moderation` → `OpsHeldReviewOut[]` newest first: `{review_id, meal_id, meal_name, provider_id, provider_name, student_name, taste, portion, value, text, created_at, report_reason, reported_at}` for held reviews only, joining the matching `ReviewReport`. The `/ops` page renders these in a moderation queue and keeps the `POST /admin/drops/{id}/advance` control (simulated, with `SimulatedBadge`) alongside the Recharts dashboard.
 
 ## 5. Business rules (engines) — each needs unit tests
 

@@ -538,6 +538,22 @@ export interface OpsMetrics {
   };
 }
 
+export interface OpsHeldReview {
+  review_id: number;
+  meal_id: number;
+  meal_name: string;
+  provider_id: number;
+  provider_name: string;
+  student_name: string;
+  taste: number;
+  portion: number;
+  value: number;
+  text: string | null;
+  created_at: string;
+  report_reason: string | null;
+  reported_at: string | null;
+}
+
 // --- auth token storage -----------------------------------------------------
 
 export function getAuthToken(): string | null {
@@ -784,4 +800,6 @@ export const api = {
   // ops (Phase 7)
   getOpsMetrics: (signal?: AbortSignal) =>
     request<OpsMetrics>("/ops/metrics", { signal }),
+  getOpsModeration: (signal?: AbortSignal) =>
+    request<OpsHeldReview[]>("/ops/moderation", { signal }),
 };
