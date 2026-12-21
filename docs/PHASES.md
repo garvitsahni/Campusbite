@@ -15,6 +15,14 @@ Each phase ends with a git commit `phase-N: ...` and pasted raw output of the ex
 | 8 | Polish, README, demo script rehearsal, bug bash | Full `docs/DEMO_SCRIPT.md` runs end-to-end without error from a freshly seeded DB; README quickstart verified on a clean clone |
 | 9 | Stale-session self-heal + single-meal cart and simulated ordering | `pytest -q`, `npm run build`, `npm run lint` pass; cart/order engine + API tests; screenshots and simulated checkout verified |
 | 10 | Public landing page with 3D hero, refreshed food imagery, layout-fit audit and email-free demo entry | `pytest -q`, `npm run build`, `npm run lint` pass; layout audit 0 issues at 320–1440px; landing/onboarding screenshots captured |
+| 11 | Full-width frame layout and landing page link (committed as `phase-11`; seeded food photo refresh followed in `c3eaebd` with local 800×600 files + `CREDITS.md`) | Build/lint pass; main pushed |
+| 12 | Swiggy MCP adapter backend (8 real Food tool names/args) + local Stub from seed data + MCP activity log/API + tests | `pytest -q`, `npm run build`, `npm run lint` pass; adapter/activity tests pass |
+| 13 | Campus Drops hero journey: start drop via adapter search/menu, host/share link+QR, shared cart, split/host bill, cap warning, simulated order tracking, QR pickup | Build/lint and backend tests pass; create → join → bill → tracking API tests |
+| 14 | MCP activity drawer on Drops screens (tool, args, result, time, `Stub` label) | Build/lint pass; drawer verified at 390px |
+| 15 | AI group assistant (free text → strict filters → adapter meal suggestions, deterministic fallback) | Engine + fallback + API tests pass; key-unset rule-based mode verified |
+| 16 | Pilot metrics on `/ops`: orders/drop, fill rate, delivery fee saved/student, repeat participation, formulas + `Simulated` label | Metrics-equals-SQL tests pass; build/lint pass |
+| 17 | Demo polish at 390px: Home Start a Drop CTA, Drops loading/empty/error states, one-command demo reset | Build/lint pass; test suite passes; reset command verified |
+| 18 | 3-minute Drops-led `docs/DEMO_SCRIPT.md` update | Docs updated; final `pytest -q`, build, lint pasted |
 
 ## Tracked deferrals (agents: add here instead of leaving TODOs in code)
 - [ ] Playwright smoke test (nice to have)

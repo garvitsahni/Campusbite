@@ -21,10 +21,11 @@ campusbite/
       main.py  config.py  db.py  seed.py
       models/      (SQLAlchemy models)
       schemas/     (Pydantic request/response)
-      routers/     (auth, campuses, providers, meals, subscriptions, drops, reviews, fitfuel, ai, ops)
+      routers/     (auth, campuses, providers, meals, subscriptions, drops, reviews, fitfuel, ai, mcp, ops)
       services/
-      engines/     pricing.py  subscription.py  drops.py  reviews.py  fitfuel.py  rank.py
+      engines/     pricing.py  subscription.py  drops.py  reviews.py  fitfuel.py  rank.py  mcp_cart.py
       ai/          client.py  summarize.py  explain.py  nl_search.py  fallbacks.py
+      mcp/         base.py  stub.py  factory.py   (Swiggy Food adapter interface + local Stub)
     tests/
   frontend/
     src/ (pages/, components/, lib/api.ts, lib/format.ts, styles/)
@@ -50,9 +51,11 @@ campusbite/
 - **Review**(id, student_id, order_item_id, meal_id, taste, portion, value, text?, status [published|held_for_safety|rejected], created_at)
 - **ReviewReport**(id, review_id, reason, created_at) — moderation/safety channel
 - **Session**(id, student_id, token_hash, expires_at, created_at) — prototype auth token issued by `/auth/verify-email`; only a SHA-256 hash of the token is stored, never the token itself
+- **McpCart**(student_id PK, restaurant_id, restaurant_name, items_json, coupon_code?, updated_at) — Phase 12 stub cart behind the MCP adapter
+- **McpActivity**(id, tool_name, arguments_json, result_summary, duration_ms, source, simulated, created_at) — Phase 12 MCP tool call log (index on created_at)
 - **ConfigSnapshot** not needed; thresholds live in config.py
 
-Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), DropParticipant(drop_id), Session(token_hash).
+Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), DropParticipant(drop_id), Session(token_hash), McpActivity(created_at).
 
 ## 4. API contract (JSON, prefix /api)
 | Method | Path | Purpose |
@@ -144,6 +147,16 @@ The cart and checkout screens never compute prices or totals in the browser. The
 - `POST /ai/search` with `{query, campus_id?}` → `AiSearchOut {mode, filters, results, explanation, simulated: false}`. The model must return JSON matching the strict `SearchFilters {diet, max_price_paise, min_protein_g, max_calories}` schema (`extra="forbid"`, strict types). Invalid JSON, wrong types, unknown keys or out-of-range values fall back to the regex parser in `fallbacks.py`, which handles "veg", "non veg", "egg", "under N"/"₹N"/"N rupees" (rupees → paise), "N g protein", "protein" (`AI_PROTEIN_MIN_G`, default 15 g), "high protein" (`AI_HIGH_PROTEIN_MIN_G`, default 25 g) and "N kcal/calories". Parsed filters are then applied by the deterministic FitFuel service (`protein_per_rupee` ranking); the model never returns or orders meals. A blank query → 422 and an unknown `campus_id` → 404.
 - Every AI response carries `"mode": "ai_assisted" | "rule_based"`, rendered with `AiModeBadge` on the provider detail Review summary card, the Home featured "Why this meal?" panel and the FitFuel NL search result card.
 
+### MCP adapter contract (Phase 12, PRD F10)
+The single interface `app/mcp/base.py:McpAdapter` mirrors the eight Swiggy Food MCP tools documented at `https://mcp.swiggy.com/builders/docs/reference/food/`: `get_addresses`, `search_restaurants`, `get_restaurant_menu`, `update_food_cart`, `get_food_cart`, `fetch_food_coupons`, `apply_food_coupon`, `track_food_order`. `place_food_order` is intentionally not part of the interface and is never called.
+
+- Argument schemas (`app/schemas/mcp.py`) use the documented camelCase keys (`pageSize`, `explicitAddressId`, `addressId`, `restaurantId`, `cartItems[{menu_item_id, quantity}]`, `couponCode`, `cartId`, `orderId`, ...), `extra="forbid"`, and validate coordinate pairs / non-blank query/coupon strings.
+- Default implementation `StubSwiggyMcpAdapter` reads seeded `pickup_points`, `providers`, `meals`, `reviews` (ratings via `services.catalog.provider_rating_for`) and owns one stub cart row per student (`mcp_carts`). `SWIGGY_MCP_MODE=stub` is the default; any other mode without a configured live client returns 503 `MCP_UNAVAILABLE` instead of silently calling the network. A live MCP client can implement `McpAdapter` and be returned from `app/mcp/factory.py`.
+- **Money stays integer paise everywhere in our API** (`price_paise`, `item_total_paise`, `delivery_charge_paise`, `coupon_discount_paise`, `to_pay_paise`, `cap_paise`); a live client must convert Swiggy rupee values at the adapter boundary. No response invents ratings, delivery times or offers: ratings come from published reviews (`null` when "New"), delivery times are omitted (not in seed), coupons come from config (`MCP_COUPON_CODE`, `MCP_COUPON_MIN_SUBTOTAL_PAISE`, `MCP_COUPON_DISCOUNT_PAISE`).
+- `POST /api/mcp/tools/{tool_name}` (auth required, body = MCP arguments object, optional/empty for no-arg tools) → `McpToolCallOut {tool_name, arguments, result, source, simulated, duration_ms}`. Unknown tool → 404 `MCP_TOOL_NOT_FOUND`; invalid args → 422 `VALIDATION_ERROR`. Every dispatched call, success or failure, writes one `mcp_activity` row (`tool_name`, `arguments_json`, `result_summary` ≤ 255 chars, `duration_ms`, `source` (`stub`/`live`), `simulated`, `created_at`).
+- `GET /api/mcp/activity?limit=` (default `MCP_ACTIVITY_LIMIT` = 50, max 200) → `McpActivityOut[]` newest first. The Drops drawer reads this feed and labels the source as `Stub` while `source="stub"`.
+- Stub cart rules live in `engines/mcp_cart.py` (pure, tested): item total, flat configured coupon (minimum subtotal, never exceeding item total), single delivery fee (`SINGLE_DELIVERY_FEE_PAISE`), and Builders Club cap check (`MCP_CART_CAP_PAISE`, default 100000 = ₹1000) against `to_pay`; exceeding the cap sets `cap.exceeded=true`, `over_by_paise`, and a warning message but never blocks the stub flow. `update_food_cart` replaces the cart contents, is limited to one restaurant per cart, validates every meal belongs to that restaurant, and persists the cart row until cleared by an empty/zero-quantity list.
+
 ### Ops contract (Phase 7)
 Every dashboard number is a deterministic aggregate over database rows; no metric is hard-coded or simulated. Day buckets are UTC calendar dates of the stored naive UTC timestamps and cover `OPS_WINDOW_DAYS` (config, default 30) days ending on `now.date()`, oldest first. Percentages are rounded to 1 decimal place and are `0.0` when the denominator is zero.
 
@@ -204,6 +217,13 @@ Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rej
 - `OrderItem.price_paise` snapshots the menu price at checkout; the simulated delivery endpoint is the only transition and stamps `delivered_at` for the existing review-eligibility rule (5.2)
 
 Test cases: subtotal + fee sum, integer paise preserved for non-round prices, determinism regardless of line order, negative fee rejected.
+
+### 5.7 MCP stub cart & Builders Club cap (`engines/mcp_cart.py`)
+- `item_total_paise = Σ(price_paise × qty)` with non-negative price and qty ≥ 1; negative delivery fee or negative price raises `ValueError`
+- `coupon_discount_paise`: case-insensitive match to `MCP_COUPON_CODE`, only when item total ≥ `MCP_COUPON_MIN_SUBTOTAL_PAISE`; discount = `min(MCP_COUPON_DISCOUNT_PAISE, item_total)`, else 0
+- `to_pay_paise = item_total + delivery_charge − coupon_discount`; coupon code is echoed only when a positive discount applies
+- Builders Club cap: `exceeded = to_pay > MCP_CART_CAP_PAISE` (strictly above; exactly at cap is allowed); `over_by = max(0, to_pay − cap)`; warning only, never blocks
+- Tests: `tests/engines/test_mcp_cart.py` cover totals, coupon threshold/case/floor, coupon not exceeding total, cap boundary at 100000/100001, and negative inputs.
 
 ## 6. AI layer rules
 - `ai/client.py`: single function `generate(prompt, schema?) -> str | None`; returns `None` on missing key, timeout (5s) or error. Callers must handle `None` by using `fallbacks.py`

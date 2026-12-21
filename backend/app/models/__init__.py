@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -280,6 +281,41 @@ class ReviewReport(Base):
     review_id: Mapped[int] = mapped_column(ForeignKey("reviews.id"), index=True)
     reason: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class McpCart(Base):
+    """Stub Swiggy Food cart (one per student) behind the MCP adapter."""
+
+    __tablename__ = "mcp_carts"
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id"), primary_key=True
+    )
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("providers.id"))
+    restaurant_name: Mapped[str] = mapped_column(String(120))
+    items_json: Mapped[str] = mapped_column(Text, default="[]")
+    coupon_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class McpActivity(Base):
+    """Recorded MCP tool calls shown in the Drops activity drawer."""
+
+    __tablename__ = "mcp_activity"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tool_name: Mapped[str] = mapped_column(String(64))
+    arguments_json: Mapped[str] = mapped_column(Text, default="{}")
+    result_summary: Mapped[str] = mapped_column(String(255))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(10), default="stub")
+    simulated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+    __table_args__ = (
+        Index("ix_mcp_activity_created_at", "created_at"),
+        CheckConstraint("duration_ms >= 0", name="ck_mcp_activity_duration"),
+    )
 
 
 class Session(Base):

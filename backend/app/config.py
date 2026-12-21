@@ -82,6 +82,17 @@ class Settings(BaseSettings):
         "budget_fit": 0.1,
     }
 
+    # --- Swiggy MCP adapter (Phase 12) ---
+    swiggy_mcp_mode: str = "stub"
+    swiggy_mcp_url: str = "https://mcp.swiggy.com/food"
+    mcp_cart_cap_paise: int = 100000
+    mcp_activity_limit: int = 50
+    mcp_search_page_size: int = 5
+    mcp_dish_limit: int = 20
+    mcp_coupon_code: str = "CAMPUS50"
+    mcp_coupon_min_subtotal_paise: int = 19900
+    mcp_coupon_discount_paise: int = 5000
+
     # --- ops dashboard (Phase 7) ---
     ops_window_days: int = 30
 

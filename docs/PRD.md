@@ -68,8 +68,43 @@ Deferred to "Phase 2 of the product" (shown only as a roadmap slide, NOT built):
 - Deliver a placed order (simulated) to make its items eligible for a verified review
 - AC: bill totals are computed by `engines/orders.py` in integer paise (`subtotal + flat delivery fee`); mixed-kitchen and off-campus carts are rejected; cart/order API tests and engine tests pass
 
+## 4A. Competition-readiness scope (authorised beyond the original prototype PRD)
+
+Submission for Swiggy Food for Thought 2.0 (22 Dec 2026) judges problem-solution fit, the core user journey, Swiggy MCP usage and feasibility. These additions are explicitly in scope; they must not remove or break any existing route, feature or test.
+
+### F10. Swiggy MCP adapter (backend) + MCP activity drawer
+- One backend adapter interface mirrors these real Swiggy Food MCP tool names and argument shapes from `https://mcp.swiggy.com/builders/docs/reference/food/`: `get_addresses`, `search_restaurants`, `get_restaurant_menu`, `update_food_cart`, `get_food_cart`, `fetch_food_coupons`, `apply_food_coupon`, `track_food_order`.
+- Default implementation is a local **Stub** built from seeded campus data so demos work offline. A live client can replace it behind the same interface later; the prototype never calls a real order-placing tool (`place_food_order`) and never publishes/deploys anything publicly.
+- Every adapter tool call is recorded (tool name, arguments, short result, duration ms, source) and exposed in an **MCP activity** drawer on the Drops screens with an explicit `Stub` label.
+- AC: unit/API tests cover each stub tool and the activity log; unknown tools/empty search/invalid ids fail cleanly; activity endpoint returns newest first with a `Stub` source.
+
+### F11. Campus Drops hero journey
+- A student can start a drop: search and pick a campus restaurant through the adapter (`get_addresses` → `search_restaurants` → `get_restaurant_menu`), choose pickup point and window, and create the drop as host.
+- Friends join by copied link or client-side QR; the shared cart fills from participants' items; the group discount tier unlocks; the host reviews the final bill and per-person split; the order is simulated; tracking comes from the adapter (`track_food_order`); collection shows a client-side QR pickup pass.
+- Any cart above the Builders Club order cap (`MCP_CART_CAP_PAISE`, default ₹1,000) shows a clear warning (warning only; prototype flows stay usable).
+- AC: create-drop route works for a signed-in student; drop responses include shared cart, host flag/name, per-person split and tracking endpoint; cap warning is engine-computed and tested; existing Drops tests keep passing.
+
+### F12. AI group assistant
+- A Drops assistant turns free text like "4 of us, 2 veg, under 150 each" into strict structured filters (`party_size`, `veg_count`, `max_per_person_paise`), then suggests meals from adapter results.
+- The LLM may only parse the text into filters and explain the deterministic result; the deterministic engine filters/ranks/suggests and computes totals. With no API key a regex fallback parser and rule-based explanation work identically.
+- AC: unit tests for the group-plan engine and fallback parser; API returns `mode: "rule_based" | "ai_assisted"`; UI lets the student apply suggested quantities in the drop join form.
+
+### F13. Pilot metrics on `/ops`
+- Read-only `/ops` adds pilot metrics computed from seeded rows and clearly labelled **Simulated**: orders per drop, drop fill rate, delivery fee saved per student, repeat participation.
+- Each metric displays its formula on the page; API returns the underlying counts and formula strings.
+- AC: tests assert every pilot number equals an independent SQL aggregate (or deterministic formula over SQL rows).
+
+### F14. Demo polish at 390px
+- Home shows a prominent **Start a Drop** button linking to the drop creation flow.
+- Loading, empty and error states cover every Drops screen (list, new drop, detail, join preview, tracking, assistant, activity drawer).
+- One command resets the demo data (seed + local state), documented in README/DEMO_SCRIPT.
+- AC: existing layout audit passes; build/lint pass; new Drops screens fit 390px.
+
+### F15. Three-minute Drops-led demo script
+- `docs/DEMO_SCRIPT.md` becomes a 3-minute script led by the Campus Drops journey (start drop → adapter restaurant search → share link/QR → friends join/shared cart/tier unlock → host bill/split → simulated order tracking/QR pickup → assistant → ops metrics), keeping reviews, mess, FitFuel and roadmap reachable.
+
 ## 5. Out of scope
-Real payments, real Swiggy APIs, real delivery tracking, real push notifications, multi-city, provider self-serve onboarding, native mobile apps. These are shown with a "Simulated" badge where they appear in a flow.
+Real payments, real Swiggy API/order placement calls (the MCP adapter ships with a local Stub and a replaceable interface; no credentials are required or committed), real delivery tracking, real push notifications, multi-city, provider self-serve onboarding, native mobile apps. Real Swiggy MCP usage is represented by the adapter contract + recorded tool activity and always shows a `Stub` label unless a live client is explicitly configured later. Simulated flows show a "Simulated" badge where they appear in a flow.
 
 ## 6. Non-functional
 - Mobile-first (design at 390px width), works on desktop

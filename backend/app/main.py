@@ -13,6 +13,7 @@ from app.routers import (
     fitfuel,
     health,
     meals,
+    mcp,
     ops,
     orders,
     providers,
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
         reviews,
         fitfuel,
         ai,
+        mcp,
         ops,
     ):
         app.include_router(module.router, prefix="/api")
