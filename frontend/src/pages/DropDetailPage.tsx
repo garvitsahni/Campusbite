@@ -9,6 +9,7 @@ import { ConfirmSheet, type ConfirmSheetBreakdownRow } from "../components/Confi
 import { DietDot } from "../components/DietDot";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
+import { GroupAssistantCard } from "../components/GroupAssistantCard";
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -533,6 +534,17 @@ function JoinForm({
     });
   }
 
+  function applyAssistantQuantities(next: Record<number, number>) {
+    const cleaned: Record<number, number> = {};
+    for (const [key, qty] of Object.entries(next)) {
+      const mealId = Number(key);
+      if (Number.isFinite(mealId) && qty > 0) {
+        cleaned[mealId] = Math.min(10, Math.floor(qty));
+      }
+    }
+    setQuantities(cleaned);
+  }
+
   return (
     <Card raised className="space-y-4">
       <div>
@@ -548,6 +560,12 @@ function JoinForm({
           before you confirm.
         </p>
       </div>
+
+      <GroupAssistantCard
+        dropId={drop.id}
+        onApply={applyAssistantQuantities}
+        disabled={disabled}
+      />
 
       {actionError && (
         <p

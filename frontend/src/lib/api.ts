@@ -712,6 +712,44 @@ export interface AiExplainResult {
   simulated: boolean;
 }
 
+export interface GroupFilters {
+  party_size: number;
+  veg_count: number;
+  max_per_person_paise: number | null;
+}
+
+export interface GroupPlanRequest {
+  prompt: string;
+  drop_id?: number;
+}
+
+export interface GroupSuggestion {
+  meal_id: number;
+  meal_name: string;
+  is_veg: boolean;
+  quantity: number;
+  unit_price_paise: number;
+  subtotal_paise: number;
+}
+
+export interface GroupPlanResult {
+  mode: AiMode;
+  drop_id: number | null;
+  filters: GroupFilters;
+  feasible: boolean;
+  restaurant_id: number | null;
+  restaurant_name: string | null;
+  suggestions: GroupSuggestion[];
+  item_total_paise: number;
+  discount_total_paise: number;
+  delivery_fee_paise: number;
+  total_payable_paise: number;
+  per_person_paise: number;
+  explanation: string;
+  adapter_source: string;
+  simulated: boolean;
+}
+
 // --- ops contract types (implemented in Phase 7) ----------------------------
 
 export interface OpsOrdersPoint {
@@ -1158,6 +1196,11 @@ export const api = {
   // AI (Phase 6)
   aiSearch: (payload: AiSearchRequest) =>
     request<AiSearchResult>("/ai/search", { method: "POST", body: payload }),
+  aiGroupPlan: (payload: GroupPlanRequest) =>
+    request<GroupPlanResult>("/ai/group-plan", {
+      method: "POST",
+      body: payload,
+    }),
   aiSummary: (providerId: number, signal?: AbortSignal) =>
     request<AiSummaryResult>(`/ai/summary/${providerId}`, { signal }),
   aiExplain: (

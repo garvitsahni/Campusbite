@@ -10,20 +10,37 @@ from sqlalchemy.orm import Session
 
 from app.ai import explain as explain_ai
 from app.ai import fallbacks
+from app.ai import group_assistant as group_assistant_ai
 from app.ai import nl_search as nl_search_ai
 from app.ai import summarize as summarize_ai
 from app.config import get_settings
 from app.engines import fitfuel as fitfuel_engine
+from app.engines import group_plan as group_plan_engine
 from app.engines import reviews as review_engine
 from app.errors import NOT_FOUND, AppError
-from app.models import Campus, Meal, Provider, ProviderCampus, Review
+from app.models import (
+    Campus,
+    GroupDrop,
+    Meal,
+    PickupPoint,
+    Provider,
+    ProviderCampus,
+    Review,
+    Student,
+)
 from app.schemas.ai import (
     AiExplainOut,
     AiSearchOut,
     AiSearchRequest,
     AiSummaryOut,
+    GroupFilters,
+    GroupPlanOut,
+    GroupPlanRequest,
+    GroupSuggestionOut,
 )
+from app.schemas.mcp import GetRestaurantMenuOut, SearchRestaurantsOut
 from app.services import catalog as catalog_service
+from app.services import mcp as mcp_service
 
 ASPECTS = ("taste", "portion", "value")
 
@@ -209,4 +226,154 @@ def search(db: Session, payload: AiSearchRequest) -> AiSearchOut:
         filters=filters,
         results=results,
         explanation=fallbacks.describe_filters(filters),
+    )
+
+
+def _group_candidates_from_menu(
+    menu: GetRestaurantMenuOut,
+) -> list[group_plan_engine.GroupCandidate]:
+    candidates: list[group_plan_engine.GroupCandidate] = []
+    for category in menu.categories:
+        for item in category.items:
+            if not item.in_stock:
+                continue
+            candidates.append(
+                group_plan_engine.GroupCandidate(
+                    meal_id=item.id,
+                    name=item.name,
+                    price_paise=item.price_paise,
+                    is_veg=item.is_veg,
+                    restaurant_id=menu.restaurant.id,
+                    restaurant_name=menu.restaurant.name,
+                )
+            )
+    return candidates
+
+
+def _group_candidates_from_search(
+    search: SearchRestaurantsOut,
+) -> list[group_plan_engine.GroupCandidate]:
+    return [
+        group_plan_engine.GroupCandidate(
+            meal_id=dish.id,
+            name=dish.name,
+            price_paise=dish.price_paise,
+            is_veg=dish.is_veg,
+            restaurant_id=dish.restaurant_id,
+            restaurant_name=dish.restaurant_name,
+        )
+        for dish in search.dishes
+        if dish.in_stock
+    ]
+
+
+def group_plan(
+    db: Session, student: Student, payload: GroupPlanRequest, now
+) -> GroupPlanOut:
+    """Parse free text into strict filters, fetch adapter results, plan deterministically."""
+    filters, parse_mode = group_assistant_ai.parse_filters(payload.prompt)
+    settings = get_settings()
+
+    if payload.drop_id is not None:
+        drop = db.get(GroupDrop, payload.drop_id)
+        if drop is None:
+            raise AppError(NOT_FOUND, "Drop not found.", 404)
+        pickup = db.get(PickupPoint, drop.pickup_point_id)
+        if pickup is None or pickup.campus_id != student.campus_id:
+            raise AppError(NOT_FOUND, "Drop not found.", 404)
+        call = mcp_service.call_tool(
+            db,
+            student,
+            "get_restaurant_menu",
+            {
+                "restaurantId": drop.provider_id,
+                "addressId": drop.pickup_point_id,
+                "page": 1,
+                "pageSize": 8,
+            },
+            now,
+        )
+        menu = GetRestaurantMenuOut.model_validate(call.result)
+        candidates = _group_candidates_from_menu(menu)
+    else:
+        call = mcp_service.call_tool(
+            db,
+            student,
+            "search_restaurants",
+            {"query": settings.group_assistant_search_query},
+            now,
+        )
+        search = SearchRestaurantsOut.model_validate(call.result)
+        candidates = _group_candidates_from_search(search)
+
+    engine_filters = group_plan_engine.GroupFilters(
+        party_size=filters.party_size,
+        veg_count=filters.veg_count,
+        max_per_person_paise=filters.max_per_person_paise,
+    )
+    result = group_plan_engine.suggest_group_plan(candidates, engine_filters, settings)
+    suggestions = [
+        GroupSuggestionOut(
+            meal_id=line.meal_id,
+            meal_name=line.meal_name,
+            is_veg=line.is_veg,
+            quantity=line.quantity,
+            unit_price_paise=line.unit_price_paise,
+            subtotal_paise=line.subtotal_paise,
+        )
+        for line in result.suggestions
+    ]
+    facts = {
+        "drop_id": payload.drop_id,
+        "filters": {
+            "party_size": filters.party_size,
+            "veg_count": filters.veg_count,
+            "max_per_person_paise": filters.max_per_person_paise,
+        },
+        "feasible": result.feasible,
+        "restaurant_id": result.restaurant_id,
+        "restaurant_name": result.restaurant_name,
+        "suggestions": [
+            {
+                "meal_id": item.meal_id,
+                "meal_name": item.meal_name,
+                "is_veg": item.is_veg,
+                "quantity": item.quantity,
+                "unit_price_paise": item.unit_price_paise,
+                "subtotal_paise": item.subtotal_paise,
+            }
+            for item in suggestions
+        ],
+        "item_total_paise": result.item_total_paise,
+        "discount_total_paise": result.discount_total_paise,
+        "delivery_fee_paise": result.delivery_fee_paise,
+        "total_payable_paise": result.total_payable_paise,
+        "per_person_paise": result.per_person_paise,
+    }
+    if parse_mode == "ai_assisted":
+        explanation, _explain_mode = group_assistant_ai.explain_plan(facts)
+        mode = "ai_assisted"
+    else:
+        explanation = fallbacks.explain_group_plan(facts)
+        mode = "rule_based"
+    return GroupPlanOut(
+        mode=mode,
+        drop_id=payload.drop_id,
+        filters=GroupFilters(
+            party_size=filters.party_size,
+            veg_count=filters.veg_count,
+            max_per_person_paise=filters.max_per_person_paise,
+        ),
+        feasible=result.feasible,
+        restaurant_id=result.restaurant_id,
+        restaurant_name=result.restaurant_name,
+        suggestions=suggestions,
+        item_total_paise=result.item_total_paise,
+        discount_total_paise=result.discount_total_paise,
+        delivery_fee_paise=result.delivery_fee_paise,
+        total_payable_paise=result.total_payable_paise,
+        per_person_paise=result.per_person_paise,
+        explanation=explanation,
+        adapter_source=call.source,
+        simulated=call.simulated,
     )

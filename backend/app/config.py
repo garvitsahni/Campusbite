@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     ai_max_review_facts: int = 20
     ai_protein_min_g: int = 15
     ai_high_protein_min_g: int = 25
+    group_max_party_size: int = 10
+    group_assistant_search_query: str = "tiffin"
 
     # --- time (ARCHITECTURE 5.1) ---
     campus_timezone: str = "Asia/Kolkata"

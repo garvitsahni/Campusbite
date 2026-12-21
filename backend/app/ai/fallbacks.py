@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from app.config import Settings, get_settings
-from app.schemas.ai import SearchFilters
+from app.schemas.ai import GroupFilters, SearchFilters
 
 ASPECTS = ("taste", "portion", "value")
 DIET_LABEL = {"veg": "veg", "egg": "egg", "nonveg": "non-veg"}
@@ -188,4 +188,126 @@ def parse_search_filters(query: str, settings: Settings | None = None) -> Search
         max_price_paise=max_price_paise,
         min_protein_g=min_protein_g,
         max_calories=max_calories,
+    )
+
+
+
+_WORD_NUMBERS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+
+
+def _number_token(token: str) -> int | None:
+    token = token.strip().lower()
+    if token.isdigit():
+        return int(token)
+    return _WORD_NUMBERS.get(token)
+
+
+def parse_group_filters(prompt: str, settings: Settings | None = None) -> GroupFilters:
+    """Regex parser for group requests like '4 of us, 2 veg, under 150 each'."""
+    s = settings or get_settings()
+    max_party = max(1, s.group_max_party_size)
+    text = " ".join(
+        prompt.lower().replace("\u20b9", " rs ").replace(",", " ").split()
+    )
+    word = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+
+    party_size: int | None = None
+    party_patterns = (
+        rf"\b({word})\s*(?:of us|friends|people|persons?|students?|ppl)\b",
+        rf"\b(?:we are|we're|party of|group of|table for|for)\s*({word})\b",
+    )
+    for pattern in party_patterns:
+        match = re.search(pattern, text)
+        if match:
+            value = _number_token(match.group(1))
+            if value is not None and value >= 1:
+                party_size = min(value, max_party)
+                break
+    if party_size is None:
+        party_size = 1
+
+    veg_count = 0
+    if re.search(
+        r"\b(?:all veg(?:etarian)?s?|veg only|only veg(?:etarian)?s?)\b", text
+    ):
+        veg_count = party_size
+    else:
+        veg_match = re.search(
+            rf"\b({word})\s*(?:(?:of us|people|friends|persons?|ppl)\s+)?"
+            r"(?:are\s+)?veg(?:etarian)?s?\b",
+            text,
+        )
+        if veg_match:
+            value = _number_token(veg_match.group(1))
+            if value is not None:
+                veg_count = min(max(value, 0), party_size)
+    if re.search(r"\b(?:no veg(?:etarian)?s?|zero veg(?:etarian)?s?)\b", text):
+        veg_count = 0
+
+    max_per_person_paise: int | None = None
+    number = r"(\d+(?:\.\d{1,2})?)"
+    money_prefix = r"(?:rs\.?|inr|\u20b9)?"
+    price_patterns = (
+        rf"(?:under|below|less than|max(?:imum)?|up to|at most|within|<=|\u2264|"
+        rf"budget(?: of)?|around)\s*{money_prefix}\s*{number}\b"
+        rf"(?!\s*(?:g|grams?|kcal|calories|cal)\b)",
+        rf"{money_prefix}\s*{number}\s*(?:rupees|rs\.?|inr)\b",
+        rf"{number}\s*(?:rupees|rs\.?|inr)?\s*"
+        rf"(?:each|per person|per head|ppl|pp|/person)\b",
+        rf"(?:rs\.?|inr|\u20b9)\s*{number}\b",
+    )
+    for pattern in price_patterns:
+        match = re.search(pattern, text)
+        if match:
+            max_per_person_paise = min(
+                round(float(match.group(1)) * 100), 1_000_000
+            )
+            break
+
+    return GroupFilters(
+        party_size=party_size,
+        veg_count=veg_count,
+        max_per_person_paise=max_per_person_paise,
+    )
+
+
+def explain_group_plan(facts: dict) -> str:
+    """Explain the deterministic group plan using only the facts passed in."""
+    filters = facts["filters"]
+    party = int(filters["party_size"])
+    veg = int(filters["veg_count"])
+    cap = filters.get("max_per_person_paise")
+    cap_text = (
+        f" within a {cap} paise per-person cap" if cap is not None else ""
+    )
+    if not facts.get("feasible"):
+        return (
+            f"No combination from the available adapter results fits {party} "
+            f"people ({veg} veg){cap_text}."
+        )
+    picks = _join_clauses(
+        [
+            f"{item['quantity']}x {item['meal_name']}"
+            for item in facts["suggestions"]
+        ]
+    )
+    return (
+        f"Cheapest fit for {party} people ({veg} veg) from "
+        f"{facts['restaurant_name']}: {picks}. Items total "
+        f"{facts['item_total_paise']} paise, group tier discount "
+        f"{facts['discount_total_paise']} paise, delivery fee "
+        f"{facts['delivery_fee_paise']} paise, total payable "
+        f"{facts['total_payable_paise']} paise, highest individual share "
+        f"{facts['per_person_paise']} paise{cap_text}."
     )
