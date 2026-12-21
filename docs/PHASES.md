@@ -13,6 +13,7 @@ Each phase ends with a git commit `phase-N: ...` and pasted raw output of the ex
 | 6 | AI layer with fallbacks | Tests for both modes (key unset / mocked key) pass; screenshots with "Rule-based" label |
 | 7 | Ops dashboard with Recharts | Metrics-equals-SQL test passes; screenshot |
 | 8 | Polish, README, demo script rehearsal, bug bash | Full `docs/DEMO_SCRIPT.md` runs end-to-end without error from a freshly seeded DB; README quickstart verified on a clean clone |
+| 9 | Stale-session self-heal + single-meal cart and simulated ordering | `pytest -q`, `npm run build`, `npm run lint` pass; cart/order engine + API tests; screenshots and simulated checkout verified |
 
 ## Tracked deferrals (agents: add here instead of leaving TODOs in code)
 - [ ] Playwright smoke test (nice to have)

@@ -78,6 +78,10 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | POST | /drops/{id}/join | join with items |
 | GET | /drops/{id} | tiers, progress, status (optional bearer adds `viewer`) |
 | POST | /admin/drops/{id}/advance | simulated status change |
+| POST | /orders/preview | read-only single-meal cart bill from the orders engine (Phase 9) |
+| POST | /orders | create a single-meal order with simulated payment (bearer token) |
+| GET | /orders/me | signed-in student's single-meal orders, newest first |
+| POST | /orders/{id}/simulate-delivery | simulated delivery; stamps `delivered_at` so items become reviewable |
 | POST | /reviews | create (eligibility engine decides) |
 | GET | /reviews?provider_id\|meal_id | published only |
 | GET | /reviews/candidates | signed-in student's delivered items + engine eligibility (Phase 5.4) |
@@ -122,6 +126,15 @@ The FitFuel screen never computes ratios, rankings or filter verdicts in the bro
 - Quick chips set only `max_price` (`Best protein under ₹100` → 10000 paise) while keeping the `protein_per_rupee` sort and the profile diet; diet, price, protein and calorie filters are AND-combined by the API.
 - The natural-language search input posts to `POST /ai/search` (Phase 6): parsed filters fill the filter controls, the returned ranked results are shown with `AiModeBadge`, and any manual filter change clears the NL result.
 
+### Single-meal cart orders contract (Phase 9)
+The cart and checkout screens never compute prices or totals in the browser. The client posts only `{items: [{meal_id, qty}]}`; the service loads current menu prices and calls `engines/orders.compute_bill`. One kitchen per cart: mixed providers return 400 `MIXED_PROVIDERS`, a kitchen that doesn't serve the student's campus returns 400 `PROVIDER_NOT_ON_CAMPUS`, an unknown meal returns 400 `INVALID_MEAL`, duplicate meal ids or qty outside 1–10 return 422 `VALIDATION_ERROR`.
+
+- `POST /orders/preview` requires a bearer token, writes nothing, and returns `OrderPreviewOut {provider_id, provider_name, items[], subtotal_paise, delivery_fee_paise, total_paise, simulated: true}` where each item carries `{order_item_id: null, meal_id, meal_name, qty, price_paise, line_total_paise}`.
+- `POST /orders` validates the same cart, creates `Order(source="single", status="placed", placed_at=now, delivered_at=null)` plus one `OrderItem` per line with the unit `price_paise` snapshot, and returns HTTP 201 with `OrderOut {id, source, status, placed_at, delivered_at, provider_id, provider_name, items[], subtotal_paise, delivery_fee_paise, total_paise, simulated: true}`. Payment is simulated; no payment or wallet row is written.
+- `GET /orders/me` returns the student's single-source orders newest first (including seeded delivered single orders). It never returns another student's order.
+- `POST /orders/{id}/simulate-delivery` transitions `placed → delivered`, stamps `delivered_at=now` and returns the updated order. Repeating it returns 409 `ORDER_ALREADY_DELIVERED`; another student's order or a non-single order returns 404 `NOT_FOUND`. Delivered items enter the existing `GET /reviews/candidates` flow through `engines/reviews.decide_eligibility` (no new eligibility rule).
+- The UI shows a `SimulatedBadge` on the cart's payment note, the simulated-order cards and the simulated-delivery action. Cart state (provider, meal snapshot, quantities) persists in `localStorage` under `cb_cart`; the API preview is always the source of the displayed bill.
+
 ### AI layer contract (Phase 6)
 `backend/app/ai/client.py` exposes the single adapter `generate(prompt, schema?) -> str | None`. It calls the Gemini REST API with `httpx` using `GEMINI_MODEL`, `GEMINI_TIMEOUT_SECONDS` (default 5s) and sends `GEMINI_API_KEY` in the `x-goog-api-key` header (never in the URL or logs). A missing key, timeout, HTTP error or malformed response returns `None`, never raises, and never triggers an HTTP call without a key.
 
@@ -158,7 +171,7 @@ Every dashboard number is a deterministic aggregate over database rows; no metri
 Test cases to include: exact rounding, discount at both plans, skip exactly at cutoff (credit), 1 minute after cutoff (no credit), pause limit boundary (7 ok, 8 rejected), skip of past meal rejected.
 
 ### 5.2 Review eligibility & aggregation (`engines/reviews.py`)
-- Orders are minted for every reviewable delivery, so eligibility has exactly one code path: a `MealInstance` transitioning to `delivered` creates `Order(source='subscription', status='delivered', delivered_at=<meal datetime>)` with one `OrderItem`; a drop join creates `Order(source='drop', status='placed')` with one `OrderItem` per selected meal, and `delivered_at` is stamped when the drop reaches `collected`.
+- Orders are minted for every reviewable delivery, so eligibility has exactly one code path: a `MealInstance` transitioning to `delivered` creates `Order(source='subscription', status='delivered', delivered_at=<meal datetime>)` with one `OrderItem`; a drop join creates `Order(source='drop', status='placed')` with one `OrderItem` per selected meal, and `delivered_at` is stamped when the drop reaches `collected`; a single-meal checkout creates `Order(source='single', status='placed')`, and `POST /orders/{id}/simulate-delivery` stamps `delivered_at`.
 - Eligible iff the student has an `OrderItem` for that meal, with order `delivered_at` within `REVIEW_WINDOW_HOURS` (default 72) of now, and no existing review for that `order_item_id`
 - Safety flag: case-insensitive keyword match on text against `SAFETY_KEYWORDS` (config: e.g. "food poisoning", "vomit", "stomach", "insect", "worm", "cockroach", "hair in", "expired", "fungus", "mould", "mold"). Flagged → status `held_for_safety` + ReviewReport row, never published automatically, never counted in ratings
 - Aggregate score per provider: Bayesian average = `(C×m + Σratings) / (C + n)` where `m` = campus mean overall rating, `C = BAYES_PRIOR_COUNT` (default 5). Overall rating per review = mean(taste, portion, value)
@@ -184,6 +197,14 @@ Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rej
 - `GET /recommendations` narrows the campus candidate set by optional `diet` before normalising, so a student's profile diet only ranks meals they eat; scores stay deterministic for the same candidate set and fail closed (`NOT_FOUND` for an unknown campus, `VALIDATION_ERROR` for bad params)
 - The AI layer may only EXPLAIN the top result from these numbers; it cannot change the ranking
 
+### 5.6 Single-meal orders (`engines/orders.py`)
+- `subtotal_paise = Σ(meal.price_paise × qty)` over the cart lines; `delivery_fee_paise = SINGLE_DELIVERY_FEE_PAISE` (config, default 2000 paise = ₹20); `total_paise = subtotal_paise + delivery_fee_paise`
+- All arithmetic is integer paise; line order does not change the bill; a negative delivery fee is rejected
+- Every meal in a cart must belong to one provider that serves the student's campus; qty is an integer 1–10 and each meal id appears once
+- `OrderItem.price_paise` snapshots the menu price at checkout; the simulated delivery endpoint is the only transition and stamps `delivered_at` for the existing review-eligibility rule (5.2)
+
+Test cases: subtotal + fee sum, integer paise preserved for non-round prices, determinism regardless of line order, negative fee rejected.
+
 ## 6. AI layer rules
 - `ai/client.py`: single function `generate(prompt, schema?) -> str | None`; returns `None` on missing key, timeout (5s) or error. Callers must handle `None` by using `fallbacks.py`
 - Prompts include only DB-sourced facts passed in as JSON; instruct the model to use only those facts
@@ -193,6 +214,7 @@ Test cases: tier boundaries (2,3,5,6,9,10), fee split remainder, closed drop rej
 ## 7. Security & privacy (prototype level)
 - No real PII beyond seeded fake data; consent text on onboarding; CORS restricted to the frontend origin; input validation via Pydantic; no raw SQL string building
 - Student tokens are opaque random strings (`secrets.token_urlsafe(32)`) sent as `Authorization: Bearer`, stored only as a SHA-256 hash in `Session` with `SESSION_TTL_HOURS` expiry. Prototype-grade: no refresh, no rotation, no revocation list.
+- The web client self-heals a stale or expired stored token (for example after a database reseed): on a 401 `UNAUTHORIZED` from an authenticated endpoint it calls `POST /auth/verify-email` once with the stored verified `{campus_id, email}`, stores the fresh token/student and retries the original request once. If that verification no longer yields a student profile, it clears the local session and returns the student to onboarding instead of showing an error screen.
 
 ## 8. Testing
 - `pytest` unit tests for every engine; API tests for each router happy path + the key rejection (eligibility, pause limit, drop closed); seed integrity test; ops metrics equals SQL aggregate test

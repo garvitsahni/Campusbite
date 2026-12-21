@@ -112,6 +112,15 @@ const defaultShots = [
   { name: "more-edit-1280-light", route: "/more", ...DESKTOP, theme: "light", auth: true, action: "more-edit-preferences" },
   // Food Pulse composer opened from a provider page
   { name: "reviews-composer-provider-390-light", route: "/reviews/new?provider=3", ...MOBILE, theme: "light", auth: true },
+  // Phase 9: single-meal cart and simulated orders
+  { name: "provider-add-cart-390-light", route: "/providers/1", ...MOBILE, theme: "light", auth: true, action: "provider-add-cart" },
+  { name: "cart-empty-390-light", route: "/cart", ...MOBILE, theme: "light", auth: true },
+  { name: "cart-390-light", route: "/cart", ...MOBILE, theme: "light", auth: true, action: "cart-demo" },
+  { name: "cart-390-dark", route: "/cart", ...MOBILE, theme: "dark", auth: true, action: "cart-demo" },
+  { name: "cart-1280-light", route: "/cart", ...DESKTOP, theme: "light", auth: true, action: "cart-demo" },
+  { name: "orders-390-light", route: "/orders", ...MOBILE, theme: "light", auth: true },
+  { name: "orders-390-dark", route: "/orders", ...MOBILE, theme: "dark", auth: true },
+  { name: "orders-1280-light", route: "/orders", ...DESKTOP, theme: "light", auth: true },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -256,6 +265,35 @@ const actions = {
       .first()
       .check();
     await page.waitForTimeout(200);
+  },
+  async "provider-add-cart"(page) {
+    await page.getByRole("button", { name: "Add to cart", exact: true }).first().click();
+    await page.getByRole("link", { name: "View cart" }).waitFor();
+  },
+  async "cart-demo"(page) {
+    await page.evaluate(async () => {
+      const [meals, provider] = await Promise.all([
+        fetch("/api/meals?provider_id=1").then((response) => response.json()),
+        fetch("/api/providers/1").then((response) => response.json()),
+      ]);
+      localStorage.setItem(
+        "cb_cart",
+        JSON.stringify({
+          providerId: provider.id,
+          providerName: provider.name,
+          items: meals.slice(0, 2).map((meal, index) => ({
+            mealId: meal.id,
+            name: meal.name,
+            slot: meal.slot,
+            pricePaise: meal.price_paise,
+            imageUrl: meal.image_url,
+            qty: index === 0 ? 2 : 1,
+          })),
+        }),
+      );
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^Place simulated order/ }).waitFor();
   },
   async "fitfuel-quick-under100"(page) {
     await page.getByRole("button", { name: "Best protein under ₹100", exact: true }).click();

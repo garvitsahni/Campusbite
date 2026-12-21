@@ -13,9 +13,11 @@ Ops dashboard) are built and tested. See `docs/PHASES.md` for the phase log.
 ## What works
 
 - **Onboarding** — pick a seeded campus, simulated college-email verification (other domains rejected), diet, monthly budget and optional protein goal. Preferences can be edited later from **More → Edit preferences**.
-- **Home** — your mess plan summary and next scheduled meal, quick links to FitFuel / Food Pulse / Ops, deterministic "Recommended for you" ranking, and campus kitchens with food photos.
+- **Home** — your mess plan summary and next scheduled meal, quick links to Your orders / FitFuel / Food Pulse / Ops, deterministic "Recommended for you" ranking, and campus kitchens with food photos.
+- **Stale sessions** — if the backend is reseeded or a session expires, the app transparently re-verifies your stored college email once instead of showing an `UNAUTHORIZED` error; if the profile no longer exists you're returned to onboarding.
 - **Discover** — campus providers with Bayesian rating, review count, price range, diet tags and distance; filter by diet, max price and min protein.
 - **Virtual Mess** — build a multi-slot plan with per-slot kitchen selection, weekly schedule and 7/28-day terms; transparent pricing quote; skip/pause confirmations that state the exact wallet-credit consequence; calendar with scheduled/skipped/paused states.
+- **Cart & simulated ordering** — add meals from one campus kitchen to the cart (header cart badge), review the server-priced bill and delivery fee, place a simulated order, track it on **Your orders**, and mark it delivered (simulated) to unlock a verified review. Payment and delivery always show a `Simulated` badge.
 - **Campus Drops** — join an open drop (or copy its join link), pick items, preview the group-discount tier and delivery-fee split, join, and get a client-side QR collection pass. Drop lifecycle can be advanced from `/ops` (simulated).
 - **Food Pulse** — write a review from a delivered order; eligibility is engine-decided, food-safety keywords are held for moderation and never published; provider pages show published reviews, Bayesian rating and a review summary (AI-assisted or rule-based).
 - **FitFuel** — filter by diet, calories, protein and price; rank by protein per rupee; natural-language search ("high protein veg under 120") with a deterministic fallback; every nutrition value carries its source label.

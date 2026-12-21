@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { Student } from "../lib/api";
 import {
@@ -17,6 +17,22 @@ import {
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<Student | null>(() => readStoredStudent());
+
+  // The API client transparently re-verifies stale tokens and announces the
+  // result; when the stored email can no longer be verified, the session ends.
+  useEffect(() => {
+    const handleLost = () => setStudent(null);
+    const handleRefreshed = (event: Event) => {
+      const detail = (event as CustomEvent<Student>).detail;
+      if (detail) setStudent(detail);
+    };
+    window.addEventListener("cb:session-lost", handleLost);
+    window.addEventListener("cb:session-refreshed", handleRefreshed);
+    return () => {
+      window.removeEventListener("cb:session-lost", handleLost);
+      window.removeEventListener("cb:session-refreshed", handleRefreshed);
+    };
+  }, []);
 
   const signIn = useCallback((nextStudent: Student, token: string) => {
     storeSession(nextStudent, token);

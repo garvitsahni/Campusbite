@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 
 import { AppShell } from "./components/AppShell";
+import CartPage from "./pages/CartPage";
 import DiscoverPage from "./pages/DiscoverPage";
 import DropDetailPage from "./pages/DropDetailPage";
 import DropsPage from "./pages/DropsPage";
@@ -9,6 +10,7 @@ import HomePage from "./pages/HomePage";
 import MyMessPage from "./pages/MyMessPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import OpsPage from "./pages/OpsPage";
+import OrdersPage from "./pages/OrdersPage";
 import PlanBuilderPage from "./pages/PlanBuilderPage";
 import ProviderDetailPage from "./pages/ProviderDetailPage";
 import ReviewComposerPage from "./pages/ReviewComposerPage";
@@ -31,6 +33,8 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/discover" element={<DiscoverPage />} />
         <Route path="/providers/:providerId" element={<ProviderDetailPage />} />
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/orders" element={<OrdersPage />} />
         <Route path="/mess/plan" element={<PlanBuilderPage />} />
         <Route path="/mess" element={<MyMessPage />} />
         <Route path="/drops" element={<DropsPage />} />

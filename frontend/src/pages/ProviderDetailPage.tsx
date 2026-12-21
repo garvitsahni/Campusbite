@@ -6,9 +6,10 @@ import { AiModeBadge } from "../components/AiModeBadge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Chip } from "../components/Chip";
+import { ConfirmSheet } from "../components/ConfirmSheet";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
-import { ArrowLeftIcon, MapPinIcon, SparkIcon } from "../components/Icons";
+import { ArrowLeftIcon, CartIcon, MapPinIcon, SparkIcon } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
 import { MealCard } from "../components/MealCard";
 import { RatingBadge } from "../components/RatingBadge";
@@ -22,6 +23,7 @@ import {
   type Review,
 } from "../lib/api";
 import { SLOT_LABEL } from "../lib/calendar";
+import { useCart } from "../lib/cart";
 import { DIET_LABEL, providerKindLabel } from "../lib/catalog";
 import { cx } from "../lib/cx";
 import { describeError, errorCode } from "../lib/errors";
@@ -435,12 +437,23 @@ export default function ProviderDetailPage() {
   });
 
   const provider = providerQuery.data;
+  const cart = useCart();
+  const [pendingMeal, setPendingMeal] = useState<Meal | null>(null);
   const campusNames = (campusesQuery.data ?? [])
     .filter((campus) => provider?.campus_ids.includes(campus.id))
     .map((campus) => campus.name);
 
   const meals = mealsQuery.data ?? [];
   const mealGroups = groupMealsBySlot(meals);
+  const providerCartItems =
+    provider && cart.cart?.providerId === provider.id ? cart.cart.items : [];
+  const providerCartCount = providerCartItems.reduce((total, item) => total + item.qty, 0);
+
+  function handleAdd(meal: Meal) {
+    if (!provider) return;
+    const result = cart.addMeal({ id: provider.id, name: provider.name }, meal);
+    if (result === "conflict") setPendingMeal(meal);
+  }
 
   return (
     <div className="space-y-5 md:space-y-6">
@@ -503,6 +516,19 @@ export default function ProviderDetailPage() {
               )}
             </div>
 
+            {providerCartCount > 0 && (
+              <Card className="flex flex-wrap items-center justify-between gap-3 border-primary/40">
+                <p className="text-sm text-text">
+                  <span className="num font-semibold">{providerCartCount}</span>{" "}
+                  {providerCartCount === 1 ? "item" : "items"} in your cart from {provider.name}
+                </p>
+                <LinkButton to="/cart" size="sm">
+                  <CartIcon />
+                  View cart
+                </LinkButton>
+              </Card>
+            )}
+
             {mealsQuery.isPending ? (
               <MenuSkeleton />
             ) : mealsQuery.isError ? (
@@ -528,9 +554,24 @@ export default function ProviderDetailPage() {
                       </span>
                     </h3>
                     <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                      {group.meals.map((meal) => (
-                        <MealCard key={meal.id} meal={meal} showSlot={false} />
-                      ))}
+                      {group.meals.map((meal) => {
+                        const inCart = providerCartItems.find((item) => item.mealId === meal.id);
+                        const qty = inCart?.qty ?? 0;
+                        return (
+                          <MealCard
+                            key={meal.id}
+                            meal={meal}
+                            showSlot={false}
+                            onAdd={() => handleAdd(meal)}
+                            cartQty={qty}
+                            onIncrement={() => cart.setQty(meal.id, qty + 1)}
+                            onDecrement={() => {
+                              if (qty <= 1) cart.removeItem(meal.id);
+                              else cart.setQty(meal.id, qty - 1);
+                            }}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
@@ -550,6 +591,21 @@ export default function ProviderDetailPage() {
             fewer than 3 published reviews show &ldquo;New&rdquo;. Nutrition values come
             from the kitchen or are marked Estimated.
           </p>
+
+          <ConfirmSheet
+            open={pendingMeal !== null}
+            title="Start a new cart?"
+            description={`Your cart has items from ${cart.cart?.providerName ?? "another kitchen"}. Adding ${pendingMeal?.name ?? "this meal"} will clear it and start a cart with ${provider.name}.`}
+            confirmLabel="Start new cart"
+            cancelLabel="Keep current cart"
+            onConfirm={() => {
+              if (pendingMeal) {
+                cart.replaceCart({ id: provider.id, name: provider.name }, pendingMeal);
+              }
+              setPendingMeal(null);
+            }}
+            onCancel={() => setPendingMeal(null)}
+          />
         </>
       ) : null}
     </div>

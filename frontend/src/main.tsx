@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
+import { CartProvider } from "./components/CartProvider";
 import { SessionProvider } from "./components/SessionProvider";
 import { ThemeProvider } from "./components/ThemeProvider";
 import "./index.css";
@@ -20,9 +21,11 @@ createRoot(document.getElementById("root")!).render(
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <CartProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </CartProvider>
         </SessionProvider>
       </QueryClientProvider>
     </ThemeProvider>

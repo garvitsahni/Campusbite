@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 
+import { useCart } from "../lib/cart";
 import { cx } from "../lib/cx";
+import { CartIcon } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface AppShellProps {
@@ -72,6 +74,31 @@ interface NavItem {
   end?: boolean;
 }
 
+function CartHeaderLink() {
+  const { itemCount } = useCart();
+  return (
+    <Link
+      to="/cart"
+      aria-label={
+        itemCount > 0
+          ? `Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`
+          : "Cart"
+      }
+      className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-text transition-colors duration-150 hover:bg-surface-2"
+    >
+      <CartIcon className="h-5 w-5" />
+      {itemCount > 0 && (
+        <span
+          aria-hidden="true"
+          className="num absolute right-0.5 top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-ink"
+        >
+          {itemCount > 9 ? "9+" : itemCount}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Home", icon: <HomeIcon />, end: true },
   { to: "/discover", label: "Discover", icon: <DiscoverIcon /> },
@@ -137,7 +164,10 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
             </nav>
           )}
 
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            {!hideNavigation && <CartHeaderLink />}
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 

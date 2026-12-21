@@ -541,7 +541,13 @@ function SignedInHome({ student }: { student: Student }) {
         </div>
       </section>
 
-      <section aria-label="Shortcuts" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label="Shortcuts" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ShortcutCard
+          to="/orders"
+          title="Your orders"
+          note="Single-meal orders, simulated delivery and verified review hand-off."
+          cta="View orders"
+        />
         <ShortcutCard
           to="/fitfuel"
           title="FitFuel"

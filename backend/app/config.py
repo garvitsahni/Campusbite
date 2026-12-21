@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     drop_tiers: tuple[Tier, ...] = ((3, 1000), (6, 2000), (10, 3500))
     drop_delivery_fee_paise: int = 3000
 
+    # --- single-meal cart orders (ARCHITECTURE 5.6) ---
+    single_delivery_fee_paise: int = 2000
+
     # --- recommendation ranking (ARCHITECTURE 5.5) ---
     rank_weights: dict[str, float] = {
         "value": 0.4,

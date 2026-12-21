@@ -1,8 +1,12 @@
 import { createContext, useContext } from "react";
 
-import { clearAuthToken, getAuthToken, setAuthToken, type Student } from "./api";
-
-const STUDENT_KEY = "cb_student";
+import {
+  clearAuthToken,
+  getAuthToken,
+  setAuthToken,
+  STUDENT_STORAGE_KEY as STUDENT_KEY,
+  type Student,
+} from "./api";
 
 export interface SessionContextValue {
   /** The signed-in student from onboarding, or null when signed out. */

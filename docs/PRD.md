@@ -62,6 +62,12 @@ Deferred to "Phase 2 of the product" (shown only as a roadmap slide, NOT built):
 - Natural-language search → structured filters ("high protein veg under 120")
 - AC: with `GEMINI_API_KEY` unset, all three still return sensible output and carry label "Rule-based"; with key set label is "AI-assisted"
 
+### F9. Single-meal cart & simulated ordering
+- Add meals from one campus kitchen to a cart (quantity stepper, remove, one kitchen per cart) and preview a server-priced bill
+- Checkout and delivery are simulated and always carry a visible "Simulated" badge
+- Deliver a placed order (simulated) to make its items eligible for a verified review
+- AC: bill totals are computed by `engines/orders.py` in integer paise (`subtotal + flat delivery fee`); mixed-kitchen and off-campus carts are rejected; cart/order API tests and engine tests pass
+
 ## 5. Out of scope
 Real payments, real Swiggy APIs, real delivery tracking, real push notifications, multi-city, provider self-serve onboarding, native mobile apps. These are shown with a "Simulated" badge where they appear in a flow.
 

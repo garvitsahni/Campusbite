@@ -14,6 +14,7 @@ export const API_BASE = (
 ).replace(/\/+$/, "");
 
 const TOKEN_KEY = "cb_token";
+export const STUDENT_STORAGE_KEY = "cb_student";
 
 // --- domain types -----------------------------------------------------------
 
@@ -563,6 +564,47 @@ export interface OpsHeldReview {
   reported_at: string | null;
 }
 
+// --- single-meal cart orders (ARCHITECTURE 5.6) -----------------------------
+
+export interface OrderItemInput {
+  meal_id: number;
+  qty: number;
+}
+
+export interface OrderItemOut {
+  order_item_id: number | null;
+  meal_id: number;
+  meal_name: string;
+  qty: number;
+  price_paise: number;
+  line_total_paise: number;
+}
+
+export interface OrderPreview {
+  provider_id: number;
+  provider_name: string;
+  items: OrderItemOut[];
+  subtotal_paise: number;
+  delivery_fee_paise: number;
+  total_paise: number;
+  simulated: boolean;
+}
+
+export interface Order {
+  id: number;
+  source: string;
+  status: string;
+  placed_at: string;
+  delivered_at: string | null;
+  provider_id: number;
+  provider_name: string;
+  items: OrderItemOut[];
+  subtotal_paise: number;
+  delivery_fee_paise: number;
+  total_paise: number;
+  simulated: boolean;
+}
+
 // --- auth token storage -----------------------------------------------------
 
 export function getAuthToken(): string | null {
@@ -623,53 +665,147 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+/** Re-verify the stored college email to mint a fresh token after a stale/expired session. */
+async function refreshSession(): Promise<boolean> {
+  let snapshot: { campus_id: number; email: string };
+  try {
+    const raw = localStorage.getItem(STUDENT_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { campus_id?: unknown; email?: unknown };
+    if (typeof parsed?.campus_id !== "number" || typeof parsed?.email !== "string") {
+      return false;
+    }
+    snapshot = { campus_id: parsed.campus_id, email: parsed.email };
+  } catch {
+    return false;
+  }
+  try {
+    const response = await fetch(`${API_BASE}/auth/verify-email`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(snapshot),
+    });
+    if (!response.ok) return false;
+    const data = (await response.json()) as VerifyEmailResponse;
+    if (!data.token || !data.student) return false;
+    setAuthToken(data.token);
+    try {
+      localStorage.setItem(STUDENT_STORAGE_KEY, JSON.stringify(data.student));
+    } catch {
+      /* ignore quota / privacy-mode errors */
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent<Student>("cb:session-refreshed", { detail: data.student }),
+      );
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function tryReauthenticate(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = refreshSession().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+function expireLocalSession(): void {
+  clearAuthToken();
+  try {
+    localStorage.removeItem(STUDENT_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("cb:session-lost"));
+  }
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, query, signal } = options;
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  const token = getAuthToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const url = `${API_BASE}${path}${buildQuery(query)}`;
+  const baseHeaders: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) baseHeaders["Content-Type"] = "application/json";
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}${buildQuery(query)}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError(
-      0,
-      "NETWORK_ERROR",
-      "Could not reach CampusBite. Check that the backend is running, then try again.",
-    );
-  }
-
-  if (response.status === 204) return undefined as T;
-
-  let payload: unknown = undefined;
-  const text = await response.text();
-  if (text) {
+  const send = async (token: string | null): Promise<Response> => {
+    const headers = { ...baseHeaders };
+    if (token) headers.Authorization = `Bearer ${token}`;
     try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = undefined;
+      return await fetch(url, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      throw new ApiError(
+        0,
+        "NETWORK_ERROR",
+        "Could not reach CampusBite. Check that the backend is running, then try again.",
+      );
     }
+  };
+
+  const parse = async (
+    response: Response,
+  ): Promise<{ payload: unknown; error?: ApiError }> => {
+    if (response.status === 204) return { payload: undefined };
+
+    let payload: unknown = undefined;
+    const text = await response.text();
+    if (text) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        payload = undefined;
+      }
+    }
+
+    if (!response.ok) {
+      const envelope = payload as
+        | { error?: { code?: string; message?: string } }
+        | undefined;
+      const code = envelope?.error?.code ?? `HTTP_${response.status}`;
+      const message =
+        envelope?.error?.message ?? "Something went wrong. Please try again.";
+      return { payload, error: new ApiError(response.status, code, message) };
+    }
+    return { payload };
+  };
+
+  const token = getAuthToken();
+  const first = await parse(await send(token));
+  if (!first.error) return first.payload as T;
+
+  // A stale or expired token (e.g. after a database reseed) is transparently
+  // refreshed once from the stored verified email instead of surfacing a 401.
+  const canRecover =
+    first.error.status === 401 &&
+    first.error.code === "UNAUTHORIZED" &&
+    token !== null &&
+    path !== "/auth/verify-email";
+  if (canRecover) {
+    const refreshed = await tryReauthenticate();
+    if (refreshed) {
+      const second = await parse(await send(getAuthToken()));
+      if (!second.error) return second.payload as T;
+      if (second.error.status === 401 && second.error.code === "UNAUTHORIZED") {
+        expireLocalSession();
+      }
+      throw second.error;
+    }
+    expireLocalSession();
   }
 
-  if (!response.ok) {
-    const envelope = payload as
-      | { error?: { code?: string; message?: string } }
-      | undefined;
-    const code = envelope?.error?.code ?? `HTTP_${response.status}`;
-    const message =
-      envelope?.error?.message ?? "Something went wrong. Please try again.";
-    throw new ApiError(response.status, code, message);
-  }
-
-  return payload as T;
+  throw first.error;
 }
 
 // --- endpoints (one function per contract row) ------------------------------
@@ -768,6 +904,20 @@ export const api = {
     }),
   advanceDrop: (dropId: number) =>
     request<Drop>(`/admin/drops/${dropId}/advance`, { method: "POST" }),
+
+  // single-meal cart orders
+  previewOrder: (items: OrderItemInput[], signal?: AbortSignal) =>
+    request<OrderPreview>("/orders/preview", {
+      method: "POST",
+      body: { items },
+      signal,
+    }),
+  createOrder: (items: OrderItemInput[]) =>
+    request<Order>("/orders", { method: "POST", body: { items } }),
+  getMyOrders: (signal?: AbortSignal) =>
+    request<Order[]>("/orders/me", { signal }),
+  simulateOrderDelivery: (orderId: number) =>
+    request<Order>(`/orders/${orderId}/simulate-delivery`, { method: "POST" }),
 
   // food pulse (reviews)
   createReview: (payload: ReviewCreateRequest) =>
