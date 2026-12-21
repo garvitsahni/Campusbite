@@ -1,0 +1,28 @@
+# Food photo credits
+
+Dish photos live in `frontend/public/food/` and are served locally so the CampusBite demo works offline.
+Each photo was cropped to 4:3 at 800×600 and lightly brightened/saturated from the licensed original below.
+Every source license permits reuse with modification; CC BY / CC BY-SA photos require the attribution recorded here.
+
+| File | Dish | Photo | Creator | License | Source |
+|---|---|---|---|---|---|
+| `meal-10.jpg` | Grilled Corn Cup | Bhutta or corn on the cob Indian style.jpg | Namitakhaire | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Bhutta_or_corn_on_the_cob_Indian_style.jpg |
+| `meal-11.jpg` | Soya Keema Pav | Misal Pav from Maharashtra.JPG | Dheerajk88 | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Misal_Pav_from_Maharashtra.JPG |
+| `meal-12.jpg` | Egg Bhurji Toast | Spicy egg bhurji @ the eggfactory.jpg | Praveen from Bangalore, India | CC BY 2.0 (https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Spicy_egg_bhurji_@_the_eggfactory.jpg |
+| `meal-13.jpg` | Egg Curry Rice Bowl | Egg Curry with Jeera Rice from my Kitchen, Pune, Maharashtra.jpg | Sharvarism | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Egg_Curry_with_Jeera_Rice_from_my_Kitchen,_Pune,_Maharashtra.jpg |
+| `meal-14.jpg` | Chicken Rice Bowl | Classical Meitei chicken rice dish — served along with sauce — Traditional Meetei cuisine of Kangleipak (Manipur).jpg | Haoreima | CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en) | https://commons.wikimedia.org/wiki/File:Classical_Meitei_chicken_rice_dish_%E2%80%94_served_along_with_sauce_%E2%80%94_Traditional_Meetei_cuisine_of_Kangleipak_(Manipur).jpg |
+| `meal-15.jpg` | Butter Chicken Thali | 2020-02-22 20 57 16 Butter chicken in tomato sauce with fenugreek at Karma Modern Indian in Washington, D.C.jpg | Famartin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:2020-02-22_20_57_16_Butter_chicken_in_tomato_sauce_with_fenugreek_at_Karma_Modern_Indian_in_Washington,_D.C.jpg |
+| `meal-16.jpg` | Chicken Curry Roti Combo | Chicken and mushroom curry (29312373983).jpg | pelican from Tokyo, Japan | CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0) | https://commons.wikimedia.org/wiki/File:Chicken_and_mushroom_curry_(29312373983).jpg |
+| `meal-17.jpg` | Fish Fry Rice Plate | Bengali Fish fry.JPG | Subhankar.c | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Bengali_Fish_fry.JPG |
+| `meal-18.jpg` | Chicken Seekh Roll | Galouti kabab frankie at Marksmen, Hazratganj, Lucknow (2025-08-02).jpg | Contrapunctus-1 | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Galouti_kabab_frankie_at_Marksmen,_Hazratganj,_Lucknow_(2025-08-02).jpg |
+| `meal-19.jpg` | Mystery Meat Combo | chutney villa goat meat thali! 2012-08-23-8587 | roland | CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/) | https://www.flickr.com/photos/35034347371@N01/7848854308 |
+| `meal-00.jpg` | Aloo Paratha Plate | Aloo paratha served with curd (dahi) and pickle (achar) on a black plate in Sohra, Meghalaya, India.jpg | AjayDas | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Aloo_paratha_served_with_curd_(dahi)_and_pickle_(achar)_on_a_black_plate_in_Sohra,_Meghalaya,_India.jpg |
+| `meal-01.jpg` | Poha & Sprouts Bowl | Maharastrian Kanda Poha.jpg | Pranit pawar | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Maharastrian_Kanda_Poha.jpg |
+| `meal-02.jpg` | Upma with Chutney | Upma South India.JPG | Intodustin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Upma_South_India.JPG |
+| `meal-03.jpg` | Soya Chunk Curry Bowl | Soya Chunks Masala.jpg | Aiswaryamenonp | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Soya_Chunks_Masala.jpg |
+| `meal-04.jpg` | Dal Tadka Thali | North Indian Deluxe Veg Thali.jpg | Sannidhishetty | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:North_Indian_Deluxe_Veg_Thali.jpg |
+| `meal-05.jpg` | Rajma Chawal Bowl | Rajma, kidney beans, served with chawal, rice.jpg | rovingI | CC BY 2.0 (https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:Rajma,_kidney_beans,_served_with_chawal,_rice.jpg |
+| `meal-06.jpg` | Paneer Makhani Feast | Popular Indian dish, Paneer Butter Masala.jpg | Akash128 | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Popular_Indian_dish,_Paneer_Butter_Masala.jpg |
+| `meal-07.jpg` | Mix Veg Roti Combo | Mix Vegetables - Mohali 2016-08-07 9106.JPG | Biswarup Ganguly | CC BY 3.0 (https://creativecommons.org/licenses/by/3.0) | https://commons.wikimedia.org/wiki/File:Mix_Vegetables_-_Mohali_2016-08-07_9106.JPG |
+| `meal-08.jpg` | Palak Paneer Rice Bowl | Rotis Around Palak Paneer.jpg | Akash128 | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Rotis_Around_Palak_Paneer.jpg |
+| `meal-09.jpg` | Sprout Chaat Cup | Multiple Sprouts.jpg | Sojanya Tripathi | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Multiple_Sprouts.jpg |

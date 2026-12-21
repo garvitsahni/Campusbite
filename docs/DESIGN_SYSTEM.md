@@ -32,7 +32,7 @@ Dark mode via `prefers-color-scheme` plus a manual toggle. All text/background p
 4px base grid. Radius: 16 (cards), 999 (chips/pills), 10 (inputs). Soft shadow only on raised surfaces: `0 8px 24px rgba(45,25,10,.10)`.
 
 ## Food imagery
-Menu items and kitchens carry a seeded food photo (`image_url`) shown as a card header with a monogram fallback. Photos live in `frontend/public/food/` and are served locally so demos work offline.
+Menu items and kitchens carry a seeded food photo (`image_url`) shown as a card header with a monogram fallback. Photos live in `frontend/public/food/` and are served locally so demos work offline. They are all 800×600 (4:3) and source license/attribution is recorded in `frontend/public/food/CREDITS.md`.
 
 ## Core components (build once, reuse)
 - `AppShell` (bottom tab bar on mobile: Home, Discover, Mess, Drops, More; top bar on desktop)
