@@ -5,33 +5,33 @@
 /* Design tokens — docs/DESIGN_SYSTEM.md. Hex values are the source of truth;
    the -rgb triplets mirror them so Tailwind can apply opacity modifiers. */
 :root {
-  --cb-primary: #f26b1d;
-  --cb-primary-rgb: 242 107 29;
+  --cb-primary: #d14308;
+  --cb-primary-rgb: 209 67 8;
   --cb-primary-ink: #ffffff;
   --cb-primary-ink-rgb: 255 255 255;
-  --cb-bg: #fff8f2;
-  --cb-bg-rgb: 255 248 242;
+  --cb-bg: #f7f5f1;
+  --cb-bg-rgb: 247 245 241;
   --cb-surface: #ffffff;
   --cb-surface-rgb: 255 255 255;
-  --cb-surface-2: #fdebdd;
-  --cb-surface-2-rgb: 253 235 221;
-  --cb-text: #1f1a17;
-  --cb-text-rgb: 31 26 23;
-  --cb-muted: #6b5f57;
-  --cb-muted-rgb: 107 95 87;
-  --cb-border: #ebd9cb;
-  --cb-border-rgb: 235 217 203;
-  --cb-success: #1e8e4e;
-  --cb-success-rgb: 30 142 78;
-  --cb-warning: #b26a00;
-  --cb-warning-rgb: 178 106 0;
-  --cb-danger: #c73a2f;
-  --cb-danger-rgb: 199 58 47;
-  --cb-veg: #1e8e4e;
-  --cb-veg-rgb: 30 142 78;
+  --cb-surface-2: #fff0e4;
+  --cb-surface-2-rgb: 255 240 228;
+  --cb-text: #1b1613;
+  --cb-text-rgb: 27 22 19;
+  --cb-muted: #655b54;
+  --cb-muted-rgb: 101 91 84;
+  --cb-border: #e7dcd2;
+  --cb-border-rgb: 231 220 210;
+  --cb-success: #18864b;
+  --cb-success-rgb: 24 134 75;
+  --cb-warning: #a35f00;
+  --cb-warning-rgb: 163 95 0;
+  --cb-danger: #c0342b;
+  --cb-danger-rgb: 192 52 43;
+  --cb-veg: #18864b;
+  --cb-veg-rgb: 24 134 75;
   --cb-nonveg: #a8281d;
   --cb-nonveg-rgb: 168 40 29;
-  --cb-shadow: 0 4px 16px rgba(60, 30, 10, 0.08);
+  --cb-shadow: 0 8px 24px rgba(45, 25, 10, 0.1);
   color-scheme: light;
 }
 

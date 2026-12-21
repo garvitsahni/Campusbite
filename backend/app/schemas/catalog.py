@@ -29,6 +29,7 @@ class ProviderOut(BaseModel):
     price_max_paise: int
     diet_tags: list[str]
     meal_count: int
+    image_url: str | None = None
 
 
 class ProviderDetailOut(ProviderOut):
@@ -50,6 +51,7 @@ class MealOut(BaseModel):
     carbs_g: int
     fat_g: int
     nutrition_source: str
+    image_url: str | None = None
 
 
 class FitFuelItemOut(MealOut):

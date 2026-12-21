@@ -46,7 +46,7 @@ function DropCard({ drop }: { drop: Drop }) {
   return (
     <Link
       to={`/drops/${drop.id}`}
-      className="group block h-full rounded-card border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/40 hover:bg-surface-2/30"
+      className="group block h-full rounded-card border border-border bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-soft active:translate-y-0"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

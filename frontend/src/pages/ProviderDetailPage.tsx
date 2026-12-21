@@ -23,6 +23,7 @@ import {
 } from "../lib/api";
 import { SLOT_LABEL } from "../lib/calendar";
 import { DIET_LABEL, providerKindLabel } from "../lib/catalog";
+import { cx } from "../lib/cx";
 import { describeError, errorCode } from "../lib/errors";
 import {
   formatDistance,
@@ -111,7 +112,22 @@ function ProviderHero({
 
   return (
     <Card raised padded={false} className="overflow-hidden">
-      <div className="bg-gradient-to-br from-primary/12 via-surface to-surface px-5 py-5">
+      {provider.image_url && (
+        <div className="relative h-44 w-full overflow-hidden bg-surface-2 sm:h-56">
+          <img
+            src={provider.image_url}
+            alt={provider.name}
+            className="h-full w-full object-cover"
+          />
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/95 px-3 py-1 text-xs font-semibold text-text shadow-soft backdrop-blur">
+            {providerKindLabel(provider.kind)}
+          </span>
+        </div>
+      )}
+      <div className={cx(
+        "px-5 py-5",
+        !provider.image_url && "bg-gradient-to-br from-primary/12 via-surface to-surface",
+      )}>
         <div className="flex items-start gap-4">
           <span
             aria-hidden="true"

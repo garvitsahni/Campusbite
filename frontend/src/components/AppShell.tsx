@@ -165,7 +165,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
       {!hideNavigation && (
         <nav
           aria-label="Bottom navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           <div className="mx-auto grid max-w-md grid-cols-5">

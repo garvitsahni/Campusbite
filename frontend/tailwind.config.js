@@ -33,8 +33,8 @@ export default {
         soft: "var(--cb-shadow)",
       },
       borderRadius: {
-        card: "12px",
-        input: "8px",
+        card: "16px",
+        input: "10px",
       },
       keyframes: {
         "sheet-in": {

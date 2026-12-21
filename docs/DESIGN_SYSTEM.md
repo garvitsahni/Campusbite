@@ -5,18 +5,18 @@ Mobile-first (design at 390×844), friendly, student-energy, food-forward. Orang
 ## Tokens (define as CSS variables + Tailwind theme extension)
 | Token | Light | Dark |
 |---|---|---|
-| --cb-primary | #F26B1D | #FF8A4C |
+| --cb-primary | #D14308 | #FF8A4C |
 | --cb-primary-ink (text on primary) | #FFFFFF | #1A0E05 |
-| --cb-bg | #FFF8F2 | #14110F |
+| --cb-bg | #F7F5F1 | #14110F |
 | --cb-surface | #FFFFFF | #1E1A17 |
-| --cb-surface-2 | #FDEBDD | #2A231E |
-| --cb-text | #1F1A17 | #F5EEE8 |
-| --cb-muted | #6B5F57 | #B5A89E |
-| --cb-border | #EBD9CB | #3A312B |
-| --cb-success | #1E8E4E | #4CC38A |
-| --cb-warning | #B26A00 | #F2B24D |
-| --cb-danger | #C73A2F | #FF7A6E |
-| --cb-veg | #1E8E4E | — |
+| --cb-surface-2 | #FFF0E4 | #2A231E |
+| --cb-text | #1B1613 | #F5EEE8 |
+| --cb-muted | #655B54 | #B5A89E |
+| --cb-border | #E7DCD2 | #3A312B |
+| --cb-success | #18864B | #4CC38A |
+| --cb-warning | #A35F00 | #F2B24D |
+| --cb-danger | #C0342B | #FF7A6E |
+| --cb-veg | #18864B | — |
 | --cb-nonveg | #A8281D | — |
 
 Dark mode via `prefers-color-scheme` plus a manual toggle. All text/background pairs ≥ 4.5:1.
@@ -28,7 +28,10 @@ Dark mode via `prefers-color-scheme` plus a manual toggle. All text/background p
 - Scale: 12 / 14 / 16 / 20 / 24 / 32. Body 16, min tap target 44px.
 
 ## Spacing & shape
-4px base grid. Radius: 12 (cards), 999 (chips/pills), 8 (inputs). Soft shadow only on raised surfaces: `0 4px 16px rgba(60,30,10,.08)`.
+4px base grid. Radius: 16 (cards), 999 (chips/pills), 10 (inputs). Soft shadow only on raised surfaces: `0 8px 24px rgba(45,25,10,.10)`.
+
+## Food imagery
+Menu items and kitchens carry a seeded food photo (`image_url`) shown as a card header with a monogram fallback. Photos live in `frontend/public/food/` and are served locally so demos work offline.
 
 ## Core components (build once, reuse)
 - `AppShell` (bottom tab bar on mobile: Home, Discover, Mess, Drops, More; top bar on desktop)

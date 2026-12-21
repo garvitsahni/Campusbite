@@ -190,10 +190,10 @@ function SlotCard({
               <label
                 key={meal.id}
                 className={cx(
-                  "flex min-h-[56px] cursor-pointer items-start gap-3 rounded-input border p-3 transition-colors duration-150",
+                  "flex min-h-[56px] cursor-pointer items-center gap-3 rounded-input border p-3 transition-all duration-150",
                   selected
                     ? "border-primary bg-primary/10"
-                    : "border-border bg-surface hover:bg-surface-2",
+                    : "border-border bg-surface hover:border-primary/40 hover:bg-surface-2",
                 )}
               >
                 <input
@@ -202,8 +202,21 @@ function SlotCard({
                   value={meal.id}
                   checked={selected}
                   onChange={() => onSetMeal(meal.id)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                  className="h-4 w-4 shrink-0 accent-primary"
                 />
+                <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-input bg-surface-2">
+                  {meal.image_url ? (
+                    <img
+                      src={meal.image_url}
+                      alt={meal.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center font-display text-base font-semibold text-text">
+                      {meal.name.trim().charAt(0).toUpperCase() || "?"}
+                    </span>
+                  )}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-start justify-between gap-2">
                     <span className="text-sm font-medium text-text">{meal.name}</span>

@@ -554,15 +554,30 @@ function JoinForm({
                           : "border-border bg-surface",
                       )}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium leading-snug text-text">{meal.name}</p>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                          <span className="inline-flex items-center gap-1.5">
-                            <DietDot diet={meal.diet} size="sm" />
-                            <span className="text-text">{DIET_LABEL[meal.diet]}</span>
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{SLOT_LABEL[meal.slot]}</span>
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-input bg-surface-2">
+                          {meal.image_url ? (
+                            <img
+                              src={meal.image_url}
+                              alt={meal.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center font-display text-lg font-semibold text-text">
+                              {meal.name.trim().charAt(0).toUpperCase() || "?"}
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium leading-snug text-text">{meal.name}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                            <span className="inline-flex items-center gap-1.5">
+                              <DietDot diet={meal.diet} size="sm" />
+                              <span className="text-text">{DIET_LABEL[meal.diet]}</span>
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{SLOT_LABEL[meal.slot]}</span>
+                          </div>
                         </div>
                       </div>
                       <PriceTag paise={meal.price_paise} size="sm" className="shrink-0" />

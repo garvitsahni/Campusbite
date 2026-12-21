@@ -89,6 +89,30 @@ LUNCH = [3, 4, 5, 11, 14, 15, 19]
 DINNER = [6, 7, 8, 13, 16, 17]
 SNACK = [9, 10, 18]
 
+# Food photo path per MEAL_POOL entry (same order), served from
+# frontend/public/food so the demo works offline.
+MEAL_IMAGES = [
+    "/food/meal-00.jpg",  # Aloo Paratha Plate
+    "/food/meal-01.jpg",  # Poha & Sprouts Bowl
+    "/food/meal-02.jpg",  # Upma with Chutney
+    "/food/meal-03.jpg",  # Soya Chunk Curry Bowl
+    "/food/meal-04.jpg",  # Dal Tadka Thali
+    "/food/meal-05.jpg",  # Rajma Chawal Bowl
+    "/food/meal-06.jpg",  # Paneer Makhani Feast
+    "/food/meal-07.jpg",  # Mix Veg Roti Combo
+    "/food/meal-08.jpg",  # Palak Paneer Rice Bowl
+    "/food/meal-09.jpg",  # Sprout Chaat Cup
+    "/food/meal-10.jpg",  # Grilled Corn Cup
+    "/food/meal-11.jpg",  # Soya Keema Pav
+    "/food/meal-12.jpg",  # Egg Bhurji Toast
+    "/food/meal-13.jpg",  # Egg Curry Rice Bowl
+    "/food/meal-14.jpg",  # Chicken Rice Bowl
+    "/food/meal-15.jpg",  # Butter Chicken Thali
+    "/food/meal-16.jpg",  # Chicken Curry Roti Combo
+    "/food/meal-17.jpg",  # Fish Fry Rice Plate
+    "/food/meal-18.jpg",  # Chicken Seekh Roll
+    "/food/meal-19.jpg",  # Mystery Meat Combo
+]
 STUDENTS = [
     # campus(1-based), name, diet, monthly_budget_paise, protein_goal_g
     (1, "Aarav Sharma", "veg", 450000, 90),
@@ -201,7 +225,7 @@ def seed(session: Session, now: datetime | None = None) -> None:
                 carbs_g=carbs,
                 fat_g=fat,
                 nutrition_source=source,
-                image_url=f'https://cdn.pixabay.com/photo/2018/07/11/18/33/pizza-3515002_1280.jpg',  # food placeholder
+                image_url=MEAL_IMAGES[m_idx],
             )
             meals.append(meal)
         provider_meals[p_idx] = meals

@@ -83,6 +83,15 @@ function FeaturedRecommendation({
       padded={false}
       className="overflow-hidden border-primary/35 transition-colors duration-150 hover:border-primary/60"
     >
+      {meal.image_url && (
+        <div className="h-44 w-full overflow-hidden bg-surface-2">
+          <img
+            src={meal.image_url}
+            alt={meal.name}
+            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+          />
+        </div>
+      )}
       <div className="p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-1 text-xs font-semibold text-text">
@@ -196,14 +205,27 @@ function RecommendationRow({
   return (
     <Link
       to={`/providers/${meal.provider_id}`}
-      className="group flex h-full items-start gap-3 rounded-card border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/40 hover:bg-surface-2/30"
+      className="group flex h-full items-start gap-3 rounded-card border border-border bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-soft active:translate-y-0"
     >
-      <span
-        aria-hidden="true"
-        className="num flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-muted"
-      >
-        {rank}
-      </span>
+      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-input bg-surface-2">
+        {meal.image_url ? (
+          <img
+            src={meal.image_url}
+            alt={meal.name}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center font-display text-lg font-semibold text-text">
+            {meal.name.trim().charAt(0).toUpperCase() || "?"}
+          </div>
+        )}
+        <span
+          aria-hidden="true"
+          className="num absolute left-1 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-surface/95 px-1 text-[10px] font-semibold text-text shadow-soft"
+        >
+          {rank}
+        </span>
+      </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

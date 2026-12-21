@@ -95,7 +95,7 @@ export interface Provider {
   price_max_paise: number;
   diet_tags: Diet[];
   meal_count: number;
-  meals?: Meal[];
+  image_url?: string | null;
 }
 
 export interface ProviderDetail extends Provider {

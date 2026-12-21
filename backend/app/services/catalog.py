@@ -178,9 +178,17 @@ def list_providers(
                 price_max_paise=max(prices),
                 diet_tags=sorted({m.diet for m in meals}),
                 meal_count=len(meals),
+                image_url=_provider_image(provider.id, meals),
             )
         )
     return out
+
+
+def _provider_image(provider_id: int, meals: list[Meal]) -> str | None:
+    with_image = [m for m in meals if m.image_url]
+    if not with_image:
+        return None
+    return with_image[(provider_id - 1) % len(with_image)].image_url
 
 
 def provider_detail(db: Session, provider_id: int) -> ProviderDetailOut:
@@ -210,6 +218,7 @@ def provider_detail(db: Session, provider_id: int) -> ProviderDetailOut:
         meal_count=len(meals),
         campus_ids=campus_ids,
         seed_note=provider.rating_seed_note,
+        image_url=_provider_image(provider.id, meals),
     )
 
 

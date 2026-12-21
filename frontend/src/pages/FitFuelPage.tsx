@@ -102,23 +102,36 @@ function FitFuelCard({ item, rank }: { item: FitFuelItem; rank: number }) {
 
   return (
     <Card
+      padded={false}
       className={cx(
-        "flex h-full flex-col gap-3",
+        "group flex h-full flex-col overflow-hidden transition-all duration-200 hover:border-primary/60 hover:shadow-soft",
         isTop && "border-primary/50 shadow-soft",
       )}
     >
+      <div className="relative h-32 w-full overflow-hidden bg-surface-2">
+        {item.image_url ? (
+          <img
+            src={item.image_url}
+            alt={item.name}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-primary/10 font-display text-2xl font-semibold text-text">
+            {item.name.trim().charAt(0).toUpperCase() || "?"}
+          </div>
+        )}
+        <span
+          className={cx(
+            "num absolute left-2 top-2 inline-flex min-h-[28px] items-center rounded-full border bg-surface/95 px-2.5 text-xs font-semibold text-text shadow-soft backdrop-blur",
+            isTop ? "border-primary/50" : "border-border",
+          )}
+        >
+          Rank {rank}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span
-            className={cx(
-              "num inline-flex min-h-[28px] items-center rounded-full border px-2.5 text-xs font-semibold text-text",
-              isTop
-                ? "border-primary/50 bg-primary/15"
-                : "border-border bg-surface-2",
-            )}
-          >
-            Rank {rank}
-          </span>
           <span className="inline-flex items-center gap-1.5 text-xs text-muted">
             <DietDot diet={item.diet} size="sm" />
             <span className="text-text">{DIET_LABEL[item.diet]}</span>
@@ -191,6 +204,7 @@ function FitFuelCard({ item, rank }: { item: FitFuelItem; rank: number }) {
         source={item.nutrition_source}
         className="mt-auto"
       />
+      </div>
     </Card>
   );
 }
