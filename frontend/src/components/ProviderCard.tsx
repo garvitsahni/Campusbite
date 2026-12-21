@@ -16,20 +16,37 @@ export interface ProviderCardProps {
 /**
  * Campus kitchen summary card: seeded name/kind/distance, Bayesian rating (or
  * "New"), diet tags, price range and meal count — all straight from the API.
+ * Shows a food-representative image at the top, with monogram fallback.
  */
 export function ProviderCard({ provider, className }: ProviderCardProps) {
   const monogram = provider.name.trim().charAt(0).toUpperCase() || "?";
   const mealLabel = `${provider.meal_count} ${provider.meal_count === 1 ? "meal" : "meals"}`;
 
+  // Use the first meal's image_url for a food visual, fall back to monogram styling
+  const firstMealImage = provider.meals?.[0]?.image_url;
+
   return (
     <Link
       to={`/providers/${provider.id}`}
       className={cx(
-        "group flex h-full flex-col rounded-card border border-border bg-surface p-4 transition-colors duration-150 hover:border-primary/40 hover:bg-surface-2/30",
+        "group flex h-full flex-col rounded-card border border-bg bg-surface/20 p-4 transition-all duration-200 hover:border-primary hover:bg-surface-2/40 hover:shadow-soft group-hover:shadow-md",
         className,
+      )}>
+      {/* Food image banner — absolute, covers the top rounded portion */}
+      {firstMealImage && (
+        <div
+          className="absolute inset-0 rounded-t-md overflow-hidden group-hover:opacity-90 transition-opacity duration-200"
+        >
+          <img
+            src={firstMealImage}
+            alt={provider.name}
+            className="w-full h-40 object-cover transition-transform duration-200 group-hover:scale-105"
+            style={{ objectFit: "cover" }}
+          />
+        </div>
       )}
-    >
-      <div className="flex items-start gap-3">
+
+      <div className="flex items-start gap-3 pt-6">
         <span
           aria-hidden="true"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-primary/10 font-display text-lg font-semibold text-text"

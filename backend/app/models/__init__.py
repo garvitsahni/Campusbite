@@ -83,6 +83,7 @@ class Meal(Base):
     carbs_g: Mapped[int] = mapped_column(Integer)
     fat_g: Mapped[int] = mapped_column(Integer)
     nutrition_source: Mapped[str] = mapped_column(String(10))
+    image_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
         CheckConstraint("price_paise >= 0", name="ck_meal_price_nonneg"),

@@ -201,6 +201,7 @@ def seed(session: Session, now: datetime | None = None) -> None:
                 carbs_g=carbs,
                 fat_g=fat,
                 nutrition_source=source,
+                image_url=f'https://cdn.pixabay.com/photo/2018/07/11/18/33/pizza-3515002_1280.jpg',  # food placeholder
             )
             meals.append(meal)
         provider_meals[p_idx] = meals
