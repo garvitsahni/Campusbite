@@ -18,8 +18,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-primary text-primary-ink hover:brightness-95 active:brightness-90 shadow-soft",
   secondary: "border border-border bg-surface text-text hover:bg-surface-2",
   ghost: "text-text hover:bg-surface-2",
-  // primary-ink flips (white on light, near-black on dark) and stays >= 5:1 on --cb-danger in both themes.
-  danger: "bg-danger text-primary-ink hover:brightness-95 active:brightness-90",
+  // danger-ink flips (white on light, near-black on dark) and stays >= 4.5:1 on --cb-danger in both themes.
+  danger: "bg-danger text-danger-ink hover:brightness-95 active:brightness-90",
 };
 
 // Every size keeps a >= 44px tap target (DESIGN_SYSTEM.md).

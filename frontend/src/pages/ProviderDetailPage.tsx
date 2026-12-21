@@ -69,7 +69,7 @@ function HeroSkeleton() {
 
 function MenuSkeleton() {
   return (
-    <div className="grid gap-3 md:grid-cols-2" role="status" aria-label="Loading menu" aria-busy="true">
+    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading menu" aria-busy="true">
       {[0, 1, 2, 3].map((key) => (
         <div key={key} className="rounded-card border border-border bg-surface p-4">
           <div className="flex items-start justify-between gap-3">
@@ -527,7 +527,7 @@ export default function ProviderDetailPage() {
                         {group.meals.length}
                       </span>
                     </h3>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                       {group.meals.map((meal) => (
                         <MealCard key={meal.id} meal={meal} showSlot={false} />
                       ))}

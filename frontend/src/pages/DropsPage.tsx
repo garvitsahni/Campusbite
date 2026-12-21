@@ -117,7 +117,7 @@ function DropCard({ drop }: { drop: Drop }) {
 function DropsSkeleton() {
   return (
     <div
-      className="grid gap-3 md:grid-cols-2 md:gap-4"
+      className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3"
       role="status"
       aria-label="Loading drops"
       aria-busy="true"
@@ -235,7 +235,7 @@ export default function DropsPage() {
               Discounts apply to every participant&apos;s bill when a tier unlocks.
             </p>
           </Card>
-          <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+          <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
             {drops.map((drop) => (
               <DropCard key={drop.id} drop={drop} />
             ))}

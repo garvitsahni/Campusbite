@@ -67,7 +67,7 @@ function validateWholeNumber(raw: string, message: string): string | undefined {
 function FitFuelSkeleton() {
   return (
     <div
-      className="grid gap-3 md:grid-cols-2 md:gap-4"
+      className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3"
       role="status"
       aria-label="Loading FitFuel meals"
       aria-busy="true"
@@ -783,7 +783,7 @@ function FitFuelContent({ student }: { student: Student }) {
             <>
               <ul
                 aria-label="FitFuel ranked meals"
-                className="grid gap-3 md:grid-cols-2 md:gap-4"
+                className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3"
               >
                 {visibleMeals.map((meal, index) => (
                   <li key={meal.id} className="h-full">

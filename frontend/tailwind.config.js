@@ -21,7 +21,10 @@ export default {
         border: token("border"),
         success: token("success"),
         warning: token("warning"),
-        danger: token("danger"),
+        danger: {
+          DEFAULT: token("danger"),
+          ink: token("danger-ink"),
+        },
         veg: token("veg"),
         nonveg: token("nonveg"),
       },

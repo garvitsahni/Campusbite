@@ -42,7 +42,7 @@ function validateMinProtein(raw: string): string | undefined {
 function DiscoverSkeleton() {
   return (
     <div
-      className="grid gap-3 md:grid-cols-2 md:gap-4"
+      className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3"
       role="status"
       aria-label="Loading kitchens"
       aria-busy="true"
@@ -297,7 +297,7 @@ export default function DiscoverPage() {
               />
             )
           ) : (
-            <ul className="grid gap-3 md:grid-cols-2 md:gap-4">
+            <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
               {providers.map((provider) => (
                 <li key={provider.id} className="h-full">
                   <ProviderCard provider={provider} />

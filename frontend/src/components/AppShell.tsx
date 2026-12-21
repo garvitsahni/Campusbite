@@ -99,7 +99,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
       </a>
 
       <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4 md:max-w-5xl md:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4 md:max-w-7xl md:px-6 lg:px-8">
           <Link
             to="/"
             aria-label="CampusBite home"
@@ -144,7 +144,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
       <main
         id="main-content"
         className={cx(
-          "mx-auto w-full max-w-md flex-1 px-4 pb-2 pt-4 md:max-w-5xl md:px-6 md:pt-6",
+          "mx-auto w-full max-w-md flex-1 px-4 pb-2 pt-4 md:max-w-7xl md:px-6 md:pt-6 lg:px-8",
           className,
         )}
       >
@@ -153,7 +153,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
 
       <footer
         className={cx(
-          "mx-auto w-full max-w-md px-4 pt-6 md:max-w-5xl md:px-6",
+          "mx-auto w-full max-w-md px-4 pt-6 md:max-w-7xl md:px-6 lg:px-8",
           hideNavigation ? "pb-6" : "pb-28 md:pb-6",
         )}
       >

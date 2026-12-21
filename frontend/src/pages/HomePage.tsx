@@ -81,10 +81,10 @@ function FeaturedRecommendation({
     <Card
       raised
       padded={false}
-      className="overflow-hidden border-primary/35 transition-colors duration-150 hover:border-primary/60"
+      className="overflow-hidden border-primary/35 transition-colors duration-150 hover:border-primary/60 lg:grid lg:grid-cols-[380px_minmax(0,1fr)]"
     >
       {meal.image_url && (
-        <div className="h-44 w-full overflow-hidden bg-surface-2">
+        <div className="h-44 w-full overflow-hidden bg-surface-2 lg:h-full lg:min-h-[300px]">
           <img
             src={meal.image_url}
             alt={meal.name}
@@ -137,7 +137,7 @@ function FeaturedRecommendation({
         </div>
       </div>
 
-      <div className="border-t border-border bg-surface-2/30 px-5 py-3">
+      <div className="border-t border-border bg-surface-2/30 px-5 py-3 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to={`/providers/${meal.provider_id}`}
@@ -276,7 +276,7 @@ function RecommendationsSkeleton() {
           <Skeleton className="h-7 w-20" rounded="full" />
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2, 3].map((key) => (
           <div key={key} className="rounded-card border border-border bg-surface p-4">
             <div className="flex items-start gap-3">
@@ -296,7 +296,7 @@ function RecommendationsSkeleton() {
 
 function ProvidersSkeleton() {
   return (
-    <div className="grid gap-3 md:grid-cols-2 md:gap-4" role="status" aria-label="Loading kitchens" aria-busy="true">
+    <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3" role="status" aria-label="Loading kitchens" aria-busy="true">
       {[0, 1].map((key) => (
         <div key={key} className="rounded-card border border-border bg-surface p-4">
           <div className="flex items-start gap-3">
@@ -457,7 +457,7 @@ function SignedInHome({ student }: { student: Student }) {
               diet={student.diet}
             />
             {recommendations.length > 1 && (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {recommendations.slice(1).map((item, index) => (
                   <RecommendationRow
                     key={item.meal.id}
@@ -513,7 +513,7 @@ function SignedInHome({ student }: { student: Student }) {
           />
         ) : (
           <div className="space-y-3">
-            <ul className="grid gap-3 md:grid-cols-2 md:gap-4">
+            <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
               {homeProviders.map((provider) => (
                 <li key={provider.id} className="h-full">
                   <ProviderCard provider={provider} />
