@@ -6,6 +6,7 @@ import { cx } from "../lib/cx";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { DietDot } from "./DietDot";
+import { FoodImage } from "./FoodImage";
 import { CheckIcon, MinusIcon, PlusIcon } from "./Icons";
 import { NutritionRow } from "./NutritionRow";
 import { PriceTag } from "./PriceTag";
@@ -42,19 +43,13 @@ export function MealCard({
         className,
       )}
     >
-      <div className="relative h-32 w-full overflow-hidden bg-surface-2">
-        {meal.image_url ? (
-          <img
-            src={meal.image_url}
-            alt={meal.name}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-primary/10 font-display text-2xl font-semibold text-text">
-            {meal.name.trim().charAt(0).toUpperCase() || "?"}
-          </div>
-        )}
-      </div>
+      <FoodImage
+        src={meal.image_url}
+        alt={meal.name}
+        monogram={meal.name.trim().charAt(0) || "?"}
+        className="h-32 w-full"
+        imgClassName="group-hover:scale-105"
+      />
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

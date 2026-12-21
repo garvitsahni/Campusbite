@@ -7,6 +7,7 @@ import DropDetailPage from "./pages/DropDetailPage";
 import DropsPage from "./pages/DropsPage";
 import FitFuelPage from "./pages/FitFuelPage";
 import HomePage from "./pages/HomePage";
+import LandingPage from "./pages/LandingPage";
 import MyMessPage from "./pages/MyMessPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import OpsPage from "./pages/OpsPage";
@@ -26,11 +27,12 @@ import StyleguidePage from "./pages/StyleguidePage";
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route element={<AppShell hideNavigation />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
       </Route>
       <Route element={<AppShell />}>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/home" element={<HomePage />} />
         <Route path="/discover" element={<DiscoverPage />} />
         <Route path="/providers/:providerId" element={<ProviderDetailPage />} />
         <Route path="/cart" element={<CartPage />} />

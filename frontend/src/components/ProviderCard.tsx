@@ -5,6 +5,7 @@ import { DIET_LABEL, providerKindLabel } from "../lib/catalog";
 import { cx } from "../lib/cx";
 import { formatDistance, formatPaise } from "../lib/format";
 import { Chip } from "./Chip";
+import { FoodImage } from "./FoodImage";
 import { ChevronRightIcon } from "./Icons";
 import { RatingBadge } from "./RatingBadge";
 
@@ -31,17 +32,13 @@ export function ProviderCard({ provider, className }: ProviderCardProps) {
       )}
     >
       <div className="relative h-36 w-full overflow-hidden bg-surface-2">
-        {provider.image_url ? (
-          <img
-            src={provider.image_url}
-            alt={provider.name}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-primary/10 font-display text-3xl font-semibold text-text">
-            {monogram}
-          </div>
-        )}
+        <FoodImage
+          src={provider.image_url}
+          alt={provider.name}
+          monogram={monogram}
+          className="h-full w-full"
+          imgClassName="group-hover:scale-105"
+        />
         <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-text shadow-soft backdrop-blur">
           {mealLabel}
         </span>

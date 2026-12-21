@@ -626,11 +626,11 @@ export default function StyleguidePage() {
             required
           />
           <TextField
-            label="College email"
+            label="Email address"
             type="email"
             value={email}
             onChange={setEmail}
-            error="Use your college email ending in @dronacharya.edu.example."
+            error="Enter a valid email address, like name@example.com."
           />
           <TextField
             label="Campus"

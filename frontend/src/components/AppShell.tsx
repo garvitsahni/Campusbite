@@ -100,7 +100,7 @@ function CartHeaderLink() {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "Home", icon: <HomeIcon />, end: true },
+  { to: "/home", label: "Home", icon: <HomeIcon />, end: true },
   { to: "/discover", label: "Discover", icon: <DiscoverIcon /> },
   { to: "/mess", label: "Mess", icon: <MessIcon /> },
   { to: "/drops", label: "Drops", icon: <DropsIcon /> },
@@ -126,9 +126,9 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
       </a>
 
       <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4 md:max-w-7xl md:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4 md:max-w-7xl md:gap-2 md:px-6 lg:gap-3 lg:px-8">
           <Link
-            to="/"
+            to="/home"
             aria-label="CampusBite home"
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-input"
           >
@@ -139,7 +139,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
           </Link>
 
           {!hideNavigation && (
-            <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+            <nav aria-label="Primary" className="hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1">
               {NAV_ITEMS.map((item) => (
                 <NavLink
                   key={item.to}
@@ -147,7 +147,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
                   end={item.end}
                   className={({ isActive }) =>
                     cx(
-                      "inline-flex min-h-[44px] items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors duration-150",
+                      "inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-colors duration-150 lg:gap-2 lg:px-3.5",
                       isActive ? "bg-surface-2 text-text" : "text-muted hover:bg-surface-2 hover:text-text",
                     )
                   }
@@ -164,7 +164,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
             </nav>
           )}
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {!hideNavigation && <CartHeaderLink />}
             <ThemeToggle />
           </div>

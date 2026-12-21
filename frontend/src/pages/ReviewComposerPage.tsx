@@ -260,9 +260,9 @@ function SignedOutGate() {
         </p>
       </header>
       <EmptyState
-        title="Verify your college email first"
-        description="Only campus-verified students with a delivered order can post a verified review."
-        action={<LinkButton to="/onboarding">Start onboarding</LinkButton>}
+        title="Pick your campus first"
+        description="Only students with a delivered order can post a verified review."
+        action={<LinkButton to="/onboarding">Open the demo</LinkButton>}
       />
     </section>
   );

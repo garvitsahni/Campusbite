@@ -4,8 +4,8 @@ Pre-demo: `python -m app.seed`, start backend + frontend, open on a phone-width 
 
 | # | Time | Action | What to say / show | Proves |
 |---|---|---|---|---|
-| 1 | 0:00 | Open app, onboarding: pick Dronacharya, enter `aarav@dronacharya.edu.example`; try a gmail address first | "Campus-verified students only" — gmail is rejected with clear message | Verified student ecosystem |
-| 2 | 0:30 | Set veg, ₹4,500 budget, protein goal 90 g | Home shows campus-specific providers | Campus-aware discovery |
+| 1 | 0:00 | Open `/` landing → **Start the demo** → pick Dronacharya → **Open CampusBite** | No signup or email step; the seeded demo student is ready to use | Frictionless demo entry |
+| 2 | 0:30 | Land on Home as Aarav (veg, ₹4,500 budget, 90 g protein goal); edit preferences from More if desired | Home shows campus-specific providers | Campus-aware discovery |
 | 3 | 0:50 | Discover → provider with "New" badge vs a provider with Bayesian rating; open AI summary | Mode badge shows AI-assisted or Rule-based | Trust through verified reviews + AI used only to summarize |
 | 4 | 1:20 | Plan builder: lunch+dinner, Mon–Fri, 28 days → quote → subscribe | Show gross, 10% discount, net | Virtual mess with transparent pricing |
 | 5 | 1:50 | My Mess → skip tomorrow's lunch (credit) and today's lunch (cutoff passed, no credit) | Confirm sheet states the exact consequence | Fair, deterministic rules |

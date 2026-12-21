@@ -14,6 +14,7 @@ Each phase ends with a git commit `phase-N: ...` and pasted raw output of the ex
 | 7 | Ops dashboard with Recharts | Metrics-equals-SQL test passes; screenshot |
 | 8 | Polish, README, demo script rehearsal, bug bash | Full `docs/DEMO_SCRIPT.md` runs end-to-end without error from a freshly seeded DB; README quickstart verified on a clean clone |
 | 9 | Stale-session self-heal + single-meal cart and simulated ordering | `pytest -q`, `npm run build`, `npm run lint` pass; cart/order engine + API tests; screenshots and simulated checkout verified |
+| 10 | Public landing page with 3D hero, refreshed food imagery, layout-fit audit and email-free demo entry | `pytest -q`, `npm run build`, `npm run lint` pass; layout audit 0 issues at 320–1440px; landing/onboarding screenshots captured |
 
 ## Tracked deferrals (agents: add here instead of leaving TODOs in code)
 - [ ] Playwright smoke test (nice to have)

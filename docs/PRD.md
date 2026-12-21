@@ -16,8 +16,8 @@ Deferred to "Phase 2 of the product" (shown only as a roadmap slide, NOT built):
 ## 4. Scope — features and acceptance criteria
 
 ### F1. Onboarding
-- Pick a campus from seeded list; enter college email (simulated verification: any `@<campus-domain>` email passes; others rejected with a clear message)
-- Set diet (veg / non-veg / egg), monthly food budget, optional protein goal
+- Pick a seeded campus and enter as its seeded demo student (no signup or email-verification step)
+- The demo student lands with a diet, monthly food budget and optional protein goal already set; preferences can be edited from More
 - AC: after onboarding the student lands on Home with campus-specific content only
 
 ### F2. Discover (campus-aware)

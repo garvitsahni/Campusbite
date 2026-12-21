@@ -254,14 +254,13 @@ function SignedOutGate() {
           Drop detail
         </h1>
         <p className="text-sm leading-relaxed text-muted">
-          Verify your college email to see drop progress, join with your items and get
-          a collection pass.
+          Pick a campus to see drop progress, join with your items and get a collection pass.
         </p>
       </header>
       <EmptyState
-        title="Verify your college email first"
+        title="Pick a campus to see drop progress"
         description="Drop passes and pickup points are tied to your campus student profile."
-        action={<LinkButton to="/onboarding">Start onboarding</LinkButton>}
+        action={<LinkButton to="/onboarding">Open the demo</LinkButton>}
       />
     </section>
   );

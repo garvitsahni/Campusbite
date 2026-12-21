@@ -12,9 +12,10 @@ Ops dashboard) are built and tested. See `docs/PHASES.md` for the phase log.
 
 ## What works
 
-- **Onboarding** — pick a seeded campus, simulated college-email verification (other domains rejected), diet, monthly budget and optional protein goal. Preferences can be edited later from **More → Edit preferences**.
+- **Landing page** — public page at `/` with a 3D hero, seeded food photography, product overview and a **Start the demo** call to action.
+- **Onboarding** — pick a seeded campus and enter as its demo student; there is no signup or email-verification step. The seeded demo profile already has a diet, monthly budget and optional protein goal, which can be edited later from **More → Edit preferences**.
 - **Home** — your mess plan summary and next scheduled meal, quick links to Your orders / FitFuel / Food Pulse / Ops, deterministic "Recommended for you" ranking, and campus kitchens with food photos.
-- **Stale sessions** — if the backend is reseeded or a session expires, the app transparently re-verifies your stored college email once instead of showing an `UNAUTHORIZED` error; if the profile no longer exists you're returned to onboarding.
+- **Stale sessions** — if the backend is reseeded or a session expires, the app transparently refreshes the stored session once instead of showing an `UNAUTHORIZED` error; if the profile no longer exists you're returned to onboarding.
 - **Discover** — campus providers with Bayesian rating, review count, price range, diet tags and distance; filter by diet, max price and min protein.
 - **Virtual Mess** — build a multi-slot plan with per-slot kitchen selection, weekly schedule and 7/28-day terms; transparent pricing quote; skip/pause confirmations that state the exact wallet-credit consequence; calendar with scheduled/skipped/paused states.
 - **Cart & simulated ordering** — add meals from one campus kitchen to the cart (header cart badge), review the server-priced bill and delivery fee, place a simulated order, track it on **Your orders**, and mark it delivered (simulated) to unlock a verified review. Payment and delivery always show a `Simulated` badge.

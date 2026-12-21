@@ -225,9 +225,9 @@ function SignedOutGate() {
         </p>
       </header>
       <EmptyState
-        title="Verify your college email first"
-        description="FitFuel ranks meals on your campus and starts with your profile diet. Pick your campus and verify your college email to see your matches."
-        action={<LinkButton to="/onboarding">Start onboarding</LinkButton>}
+        title="Pick your campus first"
+        description="FitFuel ranks meals on your campus and starts with your profile diet. Pick your campus to see your matches."
+        action={<LinkButton to="/onboarding">Open the demo</LinkButton>}
       />
     </section>
   );

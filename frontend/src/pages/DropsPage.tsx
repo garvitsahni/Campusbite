@@ -156,9 +156,9 @@ function SignedOutGate() {
         </p>
       </header>
       <EmptyState
-        title="Verify your college email first"
-        description="Drops are tied to your campus pickup points. Pick your campus and verify your college email to see open drops."
-        action={<LinkButton to="/onboarding">Start onboarding</LinkButton>}
+        title="Pick a campus to see drop progress"
+        description="Drops are tied to your campus pickup points. Pick your campus to see open drops."
+        action={<LinkButton to="/onboarding">Open the demo</LinkButton>}
       />
     </section>
   );

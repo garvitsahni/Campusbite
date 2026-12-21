@@ -25,17 +25,23 @@ const MOBILE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 
 const defaultShots = [
-  // Onboarding (no session)
-  { name: "onboarding-step1-390-light", route: "/onboarding", ...MOBILE, theme: "light" },
-  { name: "onboarding-step1-1280-light", route: "/onboarding", ...DESKTOP, theme: "light" },
-  { name: "onboarding-rejected-390-light", route: "/onboarding", ...MOBILE, theme: "light", action: "onboarding-rejected" },
-  { name: "onboarding-profile-390-light", route: "/onboarding", ...MOBILE, theme: "light", action: "onboarding-profile" },
-  { name: "onboarding-ready-390-light", route: "/onboarding", ...MOBILE, theme: "light", action: "onboarding-existing" },
+  // Public landing page at /
+  { name: "landing-390-light", route: "/", ...MOBILE, theme: "light", reveal: true },
+  { name: "landing-390-dark", route: "/", ...MOBILE, theme: "dark", reveal: true },
+  { name: "landing-1280-light", route: "/", ...DESKTOP, theme: "light", reveal: true },
+  { name: "landing-1280-dark", route: "/", ...DESKTOP, theme: "dark", reveal: true },
+  { name: "landing-reduced-motion-1280-light", route: "/", ...DESKTOP, theme: "light", reducedMotion: true, reveal: true },
+  // Demo campus picker (no email verification step)
+  { name: "onboarding-390-light", route: "/onboarding", ...MOBILE, theme: "light" },
+  { name: "onboarding-390-dark", route: "/onboarding", ...MOBILE, theme: "dark" },
+  { name: "onboarding-1280-light", route: "/onboarding", ...DESKTOP, theme: "light" },
+  { name: "onboarding-1280-dark", route: "/onboarding", ...DESKTOP, theme: "dark" },
+  { name: "onboarding-error-390-light", route: "/onboarding", ...MOBILE, theme: "light", offline: true },
   // Home (seeded demo student session)
-  { name: "home-390-light", route: "/", ...MOBILE, theme: "light", auth: true },
-  { name: "home-390-dark", route: "/", ...MOBILE, theme: "dark", auth: true },
-  { name: "home-1280-light", route: "/", ...DESKTOP, theme: "light", auth: true },
-  { name: "home-error-390-light", route: "/", ...MOBILE, theme: "light", auth: true, offline: true },
+  { name: "home-390-light", route: "/home", ...MOBILE, theme: "light", auth: true },
+  { name: "home-390-dark", route: "/home", ...MOBILE, theme: "dark", auth: true },
+  { name: "home-1280-light", route: "/home", ...DESKTOP, theme: "light", auth: true },
+  { name: "home-error-390-light", route: "/home", ...MOBILE, theme: "light", auth: true, offline: true },
   // Discover
   { name: "discover-390-light", route: "/discover", ...MOBILE, theme: "light", auth: true },
   { name: "discover-1280-light", route: "/discover", ...DESKTOP, theme: "light", auth: true },
@@ -99,8 +105,8 @@ const defaultShots = [
   // Phase 6 AI layer (read-only; no GEMINI_API_KEY -> rule-based mode)
   { name: "provider-ai-summary-390-light", route: "/providers/3", ...MOBILE, theme: "light", auth: true, action: "ai-summary", viewportOnly: true },
   { name: "provider-ai-summary-1280-light", route: "/providers/3", ...DESKTOP, theme: "light", auth: true, action: "ai-summary", viewportOnly: true },
-  { name: "home-ai-explain-390-light", route: "/", ...MOBILE, theme: "light", auth: true, action: "ai-explain", viewportOnly: true },
-  { name: "home-ai-explain-1280-light", route: "/", ...DESKTOP, theme: "light", auth: true, action: "ai-explain", viewportOnly: true },
+  { name: "home-ai-explain-390-light", route: "/home", ...MOBILE, theme: "light", auth: true, action: "ai-explain", viewportOnly: true },
+  { name: "home-ai-explain-1280-light", route: "/home", ...DESKTOP, theme: "light", auth: true, action: "ai-explain", viewportOnly: true },
   { name: "fitfuel-nl-search-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-search" },
   { name: "fitfuel-nl-search-1280-light", route: "/fitfuel", ...DESKTOP, theme: "light", auth: true, action: "fitfuel-nl-search" },
   { name: "fitfuel-nl-empty-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-empty" },
@@ -161,34 +167,6 @@ async function fetchSession(campusId, email) {
 }
 
 const actions = {
-  async "onboarding-rejected"(page) {
-    await page.getByRole("button", { name: /Dronacharya College of Engineering/ }).click();
-    await page.getByRole("button", { name: /Continue to email/i }).click();
-    await page.getByLabel("College email").fill("aarav@gmail.com");
-    await page.getByRole("button", { name: /Verify email/i }).click();
-    await page
-      .getByRole("alert")
-      .filter({ hasText: /Campus-verified students only/i })
-      .waitFor();
-  },
-  async "onboarding-profile"(page) {
-    await page.getByRole("button", { name: /Dronacharya College of Engineering/ }).click();
-    await page.getByRole("button", { name: /Continue to email/i }).click();
-    await page.getByLabel("College email").fill("riya@dronacharya.edu.example");
-    await page.getByRole("button", { name: /Verify email/i }).click();
-    await page.getByLabel("Full name").waitFor();
-    await page.getByLabel("Full name").fill("Riya Verma");
-    await page.getByRole("button", { name: "Veg", exact: true }).click();
-    await page.getByLabel(/Monthly food budget/).fill("4500");
-    await page.getByLabel(/Daily protein goal/).fill("90");
-  },
-  async "onboarding-existing"(page) {
-    await page.getByRole("button", { name: /Dronacharya College of Engineering/ }).click();
-    await page.getByRole("button", { name: /Continue to email/i }).click();
-    await page.getByLabel("College email").fill(DEMO_EMAIL);
-    await page.getByRole("button", { name: /Verify email/i }).click();
-    await page.getByRole("button", { name: /Enter CampusBite/i }).waitFor();
-  },
   async "more-edit-preferences"(page) {
     await page.getByRole("button", { name: "Edit preferences", exact: true }).click();
     await page.getByRole("button", { name: "Save preferences", exact: true }).waitFor();
@@ -394,6 +372,7 @@ for (const shot of shots) {
     viewport: { width: shot.width, height: shot.height },
     deviceScaleFactor: 1,
     colorScheme: shot.theme,
+    reducedMotion: shot.reducedMotion ? "reduce" : "no-preference",
   });
 
   const session = shot.auth ? await ensureSession(shot.auth) : null;
@@ -435,6 +414,19 @@ for (const shot of shots) {
     .waitForFunction(() => Array.from(document.images).every((img) => img.complete))
     .catch(() => undefined);
   await page.waitForTimeout(300);
+
+  if (shot.reveal) {
+    // Walk the page so IntersectionObserver scroll-reveals fire before a full-page shot.
+    await page.evaluate(async () => {
+      const step = Math.max(320, Math.round(window.innerHeight * 0.8));
+      for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+        window.scrollTo({ top: y, left: 0, behavior: "instant" });
+        await new Promise((resolve) => window.setTimeout(resolve, 140));
+      }
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    });
+    await page.waitForTimeout(500);
+  }
 
   // Full-page screenshots draw fixed/sticky elements at the current scroll offset.
   // Return to the top first, then pin the mobile tab bar to the document bottom

@@ -155,9 +155,9 @@ export default function DiscoverPage() {
           </p>
         </header>
         <EmptyState
-          title="Verify your college email first"
-          description="Discover only shows kitchens that serve your campus. Pick your campus and verify your college email to get started."
-          action={<LinkButton to="/onboarding">Start onboarding</LinkButton>}
+          title="Pick your campus first"
+          description="Discover only shows kitchens that serve your campus. Pick your campus to get started."
+          action={<LinkButton to="/onboarding">Open the demo</LinkButton>}
         />
       </section>
     );

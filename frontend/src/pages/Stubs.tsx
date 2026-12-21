@@ -335,7 +335,7 @@ export function NotFoundPage() {
         The link may be mistyped or the page has moved.
       </p>
       <Link
-        to="/"
+        to="/home"
         className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 text-base font-medium text-primary-ink"
       >
         Back to Home
