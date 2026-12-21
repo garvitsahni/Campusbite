@@ -52,6 +52,54 @@ interface JoinSheetState {
   payload: DropJoinRequest;
 }
 
+function CopyJoinLinkButton() {
+  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
+
+  useEffect(() => {
+    if (state === "idle") return;
+    const timer = window.setTimeout(() => setState("idle"), 2500);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  async function handleCopy() {
+    const url = window.location.href;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const input = document.createElement("textarea");
+        input.value = url;
+        input.setAttribute("readonly", "");
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(input);
+        if (!ok) throw new Error("copy failed");
+      }
+      setState("copied");
+    } catch {
+      setState("error");
+    }
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Button variant="secondary" size="sm" onClick={() => void handleCopy()}>
+        {state === "copied" ? "Link copied" : "Copy join link"}
+      </Button>
+      <span role="status" aria-live="polite" className="text-xs text-muted">
+        {state === "copied"
+          ? "Share this link with classmates."
+          : state === "error"
+            ? "Couldn't copy — copy the address bar URL."
+            : ""}
+      </span>
+    </span>
+  );
+}
+
 function errorBannerText(error: unknown): string {
   const code = errorCode(error);
   const message = describeError(error);
@@ -791,12 +839,15 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
 
   return (
     <section className="space-y-5">
-      <Link
-        to="/drops"
-        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted hover:text-text"
-      >
-        <ArrowLeftIcon /> All drops
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          to="/drops"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted hover:text-text"
+        >
+          <ArrowLeftIcon /> All drops
+        </Link>
+        <CopyJoinLinkButton />
+      </div>
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

@@ -6,7 +6,21 @@ and protein-per-rupee discovery in one app.
 
 > Concept prototype for the Swiggy Food for Thought challenge. Not affiliated with or endorsed by Swiggy.
 
-Status: **Phase 0 — scaffold**. See `docs/PHASES.md` for what comes next.
+Status: **demoable prototype** — all PRD flows (onboarding, Discover, Virtual
+Mess, Campus Drops, Food Pulse, FitFuel, AI layer with rule-based fallbacks,
+Ops dashboard) are built and tested. See `docs/PHASES.md` for the phase log.
+
+## What works
+
+- **Onboarding** — pick a seeded campus, simulated college-email verification (other domains rejected), diet, monthly budget and optional protein goal. Preferences can be edited later from **More → Edit preferences**.
+- **Home** — your mess plan summary and next scheduled meal, quick links to FitFuel / Food Pulse / Ops, deterministic "Recommended for you" ranking, and campus kitchens with food photos.
+- **Discover** — campus providers with Bayesian rating, review count, price range, diet tags and distance; filter by diet, max price and min protein.
+- **Virtual Mess** — build a multi-slot plan with per-slot kitchen selection, weekly schedule and 7/28-day terms; transparent pricing quote; skip/pause confirmations that state the exact wallet-credit consequence; calendar with scheduled/skipped/paused states.
+- **Campus Drops** — join an open drop (or copy its join link), pick items, preview the group-discount tier and delivery-fee split, join, and get a client-side QR collection pass. Drop lifecycle can be advanced from `/ops` (simulated).
+- **Food Pulse** — write a review from a delivered order; eligibility is engine-decided, food-safety keywords are held for moderation and never published; provider pages show published reviews, Bayesian rating and a review summary (AI-assisted or rule-based).
+- **FitFuel** — filter by diet, calories, protein and price; rank by protein per rupee; natural-language search ("high protein veg under 120") with a deterministic fallback; every nutrition value carries its source label.
+- **Ops dashboard** — Recharts metrics (orders/day, utilization, skip rate, provider ratings, drop fill rate), moderation queue and simulated drop controls.
+- **AI fallbacks** — with no `GEMINI_API_KEY`, all AI features return deterministic output labelled "Rule-based"; with a key they use Gemini and show "AI-assisted".
 
 ## Quickstart
 
@@ -16,7 +30,8 @@ Backend (Python 3.11):
 cd backend
 py -3.11 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python -m uvicorn app.main:app --reload   # http://localhost:8000
+.venv\Scripts\python -m app.seed                      # seed the local SQLite DB (idempotent)
+.venv\Scripts\python -m uvicorn app.main:app --reload  # http://localhost:8000
 .venv\Scripts\python -m pytest -q
 ```
 
@@ -25,12 +40,16 @@ Frontend (Node 20+):
 ```bash
 cd frontend
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (mobile-first; works at 390px and desktop)
 npm run build
 npm run lint
 ```
 
 Health check: `GET http://localhost:8000/api/health` -> `{"status":"ok"}`.
+
+The demo script for a 4-minute walkthrough lives in `docs/DEMO_SCRIPT.md`.
+Demo student: pick **Dronacharya College of Engineering** and verify
+`aarav@dronacharya.edu.example` (simulated — no email is sent).
 
 ## Docs
 

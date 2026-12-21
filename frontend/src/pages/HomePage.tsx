@@ -25,13 +25,46 @@ import {
   type RecommendationItem,
   type Student,
 } from "../lib/api";
-import { SLOT_LABEL } from "../lib/calendar";
+import { SLOT_LABEL, SLOT_ORDER } from "../lib/calendar";
 import { DIET_LABEL } from "../lib/catalog";
 import { describeError, errorCode } from "../lib/errors";
-import { formatPaise, pluralize } from "../lib/format";
+import { formatIstDate, formatPaise, pluralize } from "../lib/format";
 import { useSession } from "../lib/session";
 
 const HOME_PROVIDER_LIMIT = 4;
+
+function todayIsoIst(): string {
+  // en-CA formats as YYYY-MM-DD, matching the API's date-only strings.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+function ShortcutCard({
+  to,
+  title,
+  note,
+  cta,
+}: {
+  to: string;
+  title: string;
+  note: string;
+  cta: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="group flex h-full flex-col justify-between gap-3 rounded-card border border-border bg-surface p-4 shadow-soft transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg active:translate-y-0"
+    >
+      <span>
+        <span className="block font-display text-lg font-semibold text-text">{title}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-muted">{note}</span>
+      </span>
+      <span className="inline-flex items-center gap-1 text-sm font-medium text-text">
+        {cta}
+        <ArrowRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+      </span>
+    </Link>
+  );
+}
 
 function firstNameOf(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
@@ -340,6 +373,10 @@ function SignedInHome({ student }: { student: Student }) {
     queryKey: ["providers", "home", campusId],
     queryFn: ({ signal }) => api.getProviders({ campus_id: campusId }, signal),
   });
+  const subscriptionsQuery = useQuery({
+    queryKey: ["subscriptions", "me"],
+    queryFn: ({ signal }) => api.getMySubscriptions(signal),
+  });
 
   const campus = campusQuery.data?.find((item) => item.id === campusId) ?? null;
   const recommendations = recommendationsQuery.data ?? [];
@@ -348,6 +385,22 @@ function SignedInHome({ student }: { student: Student }) {
     .sort(compareForHome)
     .slice(0, HOME_PROVIDER_LIMIT);
   const campusName = campus?.name ?? "your campus";
+
+  const mess = subscriptionsQuery.data;
+  const activePlans = (mess?.subscriptions ?? []).filter(
+    (subscription) => subscription.status === "active",
+  ).length;
+  const today = todayIsoIst();
+  const nextMeal =
+    (mess?.subscriptions ?? [])
+      .flatMap((subscription) => subscription.instances)
+      .filter((instance) => instance.status === "scheduled" && instance.date >= today)
+      .sort((a, b) =>
+        a.date === b.date
+          ? SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot]
+          : a.date.localeCompare(b.date),
+      )[0] ?? null;
+  const walletPaise = mess?.wallet_credit_paise ?? 0;
 
   return (
     <div className="space-y-7 md:space-y-9">
@@ -404,8 +457,109 @@ function SignedInHome({ student }: { student: Student }) {
                 <span className="num font-semibold">{student.protein_goal_g} g/day</span>
               </ProfilePill>
             )}
+            <Link
+              to="/more"
+              className="inline-flex min-h-[32px] items-center rounded-full px-2.5 text-xs font-medium text-text underline decoration-border underline-offset-4 transition-colors duration-150 hover:bg-surface-2"
+            >
+              Edit preferences
+            </Link>
           </div>
         </div>
+      </section>
+
+      <section
+        aria-label="Your mess plan"
+        className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between md:p-5"
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Your mess plan
+          </p>
+          {subscriptionsQuery.isPending ? (
+            <div className="mt-2 space-y-2" role="status" aria-label="Loading mess plan" aria-busy="true">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ) : subscriptionsQuery.isError ? (
+            <p className="mt-1.5 text-sm text-muted">
+              Couldn&apos;t load your mess plan.{" "}
+              <button
+                type="button"
+                onClick={() => void subscriptionsQuery.refetch()}
+                className="font-medium text-text underline decoration-border underline-offset-4"
+              >
+                Retry
+              </button>
+            </p>
+          ) : mess && mess.subscriptions.length > 0 ? (
+            <>
+              <h2
+                className="mt-1 font-display text-xl font-semibold leading-snug text-text"
+              >
+                {nextMeal
+                  ? `Next: ${nextMeal.meal_name}`
+                  : "No upcoming scheduled meals"}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {nextMeal && (
+                  <>
+                    {SLOT_LABEL[nextMeal.slot]} · {formatIstDate(nextMeal.date)} ·{" "}
+                    {nextMeal.provider_name}
+                    {" · "}
+                  </>
+                )}
+                <span className="num">{pluralize(activePlans, "active plan")}</span>
+                {walletPaise > 0 && (
+                  <>
+                    {" · "}Wallet <span className="num font-medium text-text">{formatPaise(walletPaise)}</span>
+                  </>
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2
+                className="mt-1 font-display text-xl font-semibold leading-snug text-text"
+              >
+                No mess plan yet
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Subscribe to regular meals from a campus kitchen and skip any meal
+                before its cutoff for wallet credit.
+              </p>
+            </>
+          )}
+        </div>
+        <div className="shrink-0">
+          <LinkButton
+            to={mess && mess.subscriptions.length > 0 ? "/mess" : "/mess/plan"}
+            size="sm"
+          >
+            {mess && mess.subscriptions.length > 0 ? "Open My Mess" : "Build a plan"}
+            <ArrowRightIcon />
+          </LinkButton>
+        </div>
+      </section>
+
+      <section aria-label="Shortcuts" className="grid gap-3 sm:grid-cols-3">
+        <ShortcutCard
+          to="/fitfuel"
+          title="FitFuel"
+          note="Rank campus meals by protein per rupee and ask in plain words."
+          cta="Find high-protein meals"
+        />
+        <ShortcutCard
+          to="/reviews/new"
+          title="Food Pulse"
+          note="Rate a delivered meal. Food-safety flags go to moderation, not public."
+          cta="Write a review"
+        />
+        <ShortcutCard
+          to="/ops"
+          title="Ops dashboard"
+          note="Orders, skip rate, utilization and drop fill from seeded history."
+          cta="View pilot metrics"
+        />
       </section>
 
       <section aria-labelledby="recommended-heading" className="space-y-3.5">

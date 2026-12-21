@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -270,6 +270,11 @@ function SignedOutGate() {
 
 function Composer() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const providerParam = Number(searchParams.get("provider"));
+  const providerFilter =
+    Number.isInteger(providerParam) && providerParam > 0 ? providerParam : null;
+  const [showAllProviders, setShowAllProviders] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [taste, setTaste] = useState(0);
   const [portion, setPortion] = useState(0);
@@ -287,14 +292,31 @@ function Composer() {
 
   const candidates = candidatesQuery.data?.candidates ?? [];
   const windowHours = candidatesQuery.data?.review_window_hours ?? 72;
+  const filteredCandidates =
+    providerFilter !== null && !showAllProviders
+      ? candidates.filter((candidate) => candidate.provider_id === providerFilter)
+      : candidates;
+  const filteredProviderName =
+    providerFilter !== null
+      ? (candidates.find((candidate) => candidate.provider_id === providerFilter)
+          ?.provider_name ?? null)
+      : null;
 
   useEffect(() => {
-    if (selectedId !== null) return;
-    const firstEligible = candidatesQuery.data?.candidates.find(
-      (candidate) => candidate.eligible,
-    );
-    if (firstEligible) setSelectedId(firstEligible.order_item_id);
-  }, [candidatesQuery.data, selectedId]);
+    const all = candidatesQuery.data?.candidates ?? [];
+    const visible =
+      providerFilter !== null && !showAllProviders
+        ? all.filter((candidate) => candidate.provider_id === providerFilter)
+        : all;
+    if (
+      selectedId !== null &&
+      visible.some((candidate) => candidate.order_item_id === selectedId)
+    ) {
+      return;
+    }
+    const firstEligible = visible.find((candidate) => candidate.eligible);
+    setSelectedId(firstEligible ? firstEligible.order_item_id : null);
+  }, [candidatesQuery.data, selectedId, providerFilter, showAllProviders]);
 
   useEffect(() => {
     if (outcome) outcomeRef.current?.scrollIntoView({ block: "nearest" });
@@ -430,10 +452,43 @@ function Composer() {
               </p>
             )}
 
+            {filteredProviderName && filteredCandidates.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-input border border-border bg-surface-2/50 px-3 py-2 text-sm">
+                <span className="text-text">
+                  Showing delivered meals from{" "}
+                  <span className="font-medium">{filteredProviderName}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAllProviders((previous) => !previous)}
+                >
+                  {showAllProviders ? `Only ${filteredProviderName}` : "Show all meals"}
+                </Button>
+              </div>
+            )}
+
             <fieldset>
               <legend className="sr-only">Delivered meals</legend>
-              <ul className="space-y-2">
-                {candidates.map((candidate) => {
+              {filteredCandidates.length === 0 ? (
+                <div className="rounded-card border border-border bg-surface-2/40 p-4 text-sm leading-relaxed text-muted">
+                  <p>
+                    No delivered meals from{" "}
+                    {filteredProviderName ?? "this kitchen"} in the last {windowHours}{" "}
+                    hours.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => setShowAllProviders(true)}
+                  >
+                    Show all delivered meals
+                  </Button>
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {filteredCandidates.map((candidate) => {
                   const inputId = `review-meal-${candidate.order_item_id}`;
                   const checked = selectedId === candidate.order_item_id;
                   return (
@@ -484,7 +539,8 @@ function Composer() {
                     </li>
                   );
                 })}
-              </ul>
+                </ul>
+              )}
             </fieldset>
           </Card>
 

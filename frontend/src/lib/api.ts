@@ -78,6 +78,13 @@ export interface StudentCreatedResponse {
   simulated: boolean;
 }
 
+export interface StudentUpdateRequest {
+  name?: string;
+  diet?: Diet;
+  monthly_budget_paise?: number;
+  protein_goal_g?: number | null;
+}
+
 export interface Rating {
   display: string;
   score: number | null;
@@ -681,6 +688,11 @@ export const api = {
   createStudent: (payload: StudentCreateRequest) =>
     request<StudentCreatedResponse>("/students", {
       method: "POST",
+      body: payload,
+    }),
+  updateStudent: (payload: StudentUpdateRequest) =>
+    request<Student>("/students/me", {
+      method: "PATCH",
       body: payload,
     }),
 

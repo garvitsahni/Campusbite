@@ -6,6 +6,7 @@ import {
   readStoredStudent,
   SessionContext,
   storeSession,
+  updateStoredStudent,
   type SessionContextValue,
 } from "../lib/session";
 
@@ -22,14 +23,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStudent(nextStudent);
   }, []);
 
+  const updateStudent = useCallback((nextStudent: Student) => {
+    updateStoredStudent(nextStudent);
+    setStudent(nextStudent);
+  }, []);
+
   const signOut = useCallback(() => {
     clearStoredSession();
     setStudent(null);
   }, []);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ student, signIn, signOut }),
-    [student, signIn, signOut],
+    () => ({ student, signIn, updateStudent, signOut }),
+    [student, signIn, updateStudent, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

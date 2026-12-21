@@ -105,6 +105,13 @@ const defaultShots = [
   { name: "fitfuel-nl-search-1280-light", route: "/fitfuel", ...DESKTOP, theme: "light", auth: true, action: "fitfuel-nl-search" },
   { name: "fitfuel-nl-empty-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-empty" },
   { name: "fitfuel-nl-error-390-light", route: "/fitfuel", ...MOBILE, theme: "light", auth: true, action: "fitfuel-nl-error" },
+  // More page: profile preferences editor
+  { name: "more-390-light", route: "/more", ...MOBILE, theme: "light", auth: true },
+  { name: "more-390-dark", route: "/more", ...MOBILE, theme: "dark", auth: true },
+  { name: "more-edit-390-light", route: "/more", ...MOBILE, theme: "light", auth: true, action: "more-edit-preferences" },
+  { name: "more-edit-1280-light", route: "/more", ...DESKTOP, theme: "light", auth: true, action: "more-edit-preferences" },
+  // Food Pulse composer opened from a provider page
+  { name: "reviews-composer-provider-390-light", route: "/reviews/new?provider=3", ...MOBILE, theme: "light", auth: true },
   // Existing styleguide regression shots
   { name: "styleguide-light", route: "/styleguide", ...MOBILE, theme: "light" },
   { name: "styleguide-dark", route: "/styleguide", ...MOBILE, theme: "dark" },
@@ -172,6 +179,10 @@ const actions = {
     await page.getByLabel("College email").fill(DEMO_EMAIL);
     await page.getByRole("button", { name: /Verify email/i }).click();
     await page.getByRole("button", { name: /Enter CampusBite/i }).waitFor();
+  },
+  async "more-edit-preferences"(page) {
+    await page.getByRole("button", { name: "Edit preferences", exact: true }).click();
+    await page.getByRole("button", { name: "Save preferences", exact: true }).waitFor();
   },
   async "discover-filters"(page) {
     await page.getByRole("button", { name: "Veg", exact: true }).click();

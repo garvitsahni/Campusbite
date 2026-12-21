@@ -305,7 +305,7 @@ function ProviderReviews({
             Verified reviews
           </h2>
         </div>
-        <LinkButton to="/reviews/new" variant="secondary" size="sm">
+        <LinkButton to={`/reviews/new?provider=${providerId}`} variant="secondary" size="sm">
           Write a review
         </LinkButton>
       </div>
@@ -373,7 +373,7 @@ function ProviderReviews({
           title="No published reviews yet"
           description={`${providerName} hasn't received a published student review yet.`}
           action={
-            <LinkButton to="/reviews/new" variant="secondary" size="sm">
+            <LinkButton to={`/reviews/new?provider=${providerId}`} variant="secondary" size="sm">
               Write a review
             </LinkButton>
           }

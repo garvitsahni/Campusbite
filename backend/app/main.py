@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.errors import AppError
+from app.errors import VALIDATION_ERROR, AppError
 from app.routers import (
     ai,
     auth,
@@ -51,7 +51,7 @@ def create_app() -> FastAPI:
         first = exc.errors()[0] if exc.errors() else {"msg": "Invalid request."}
         loc = ".".join(str(part) for part in first.get("loc", [])[1:])
         message = f"{loc}: {first.get('msg', 'Invalid value')}" if loc else str(first.get("msg", "Invalid request."))
-        return _error("VALIDATION_ERROR", message, 422)
+        return _error(VALIDATION_ERROR, message, 422)
 
     for module in (
         health,

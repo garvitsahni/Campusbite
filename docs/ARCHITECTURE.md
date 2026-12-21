@@ -60,6 +60,7 @@ Indexes: Meal(provider_id), Review(meal_id,status), MealInstance(date,status), D
 | GET | /campuses | list campuses |
 | POST | /auth/verify-email | simulated verification → returns student token (JWT-lite or session id) |
 | POST | /students | create profile from onboarding |
+| PATCH | /students/me | update the signed-in student's name, diet, budget or protein goal (bearer token) |
 | GET | /providers?campus_id&diet&max_price&min_protein | discover |
 | GET | /providers/{id} | detail + aggregate rating + summary |
 | GET | /meals?provider_id&diet&max_price&min_protein | meals |

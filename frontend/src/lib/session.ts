@@ -9,6 +9,8 @@ export interface SessionContextValue {
   student: Student | null;
   /** Persist the student + auth token after simulated email verification or profile creation. */
   signIn: (student: Student, token: string) => void;
+  /** Replace the cached student after a profile/preferences update. */
+  updateStudent: (student: Student) => void;
   /** Forget the stored student + token (used by "Start over" on the More page). */
   signOut: () => void;
 }
@@ -47,6 +49,15 @@ export function readStoredStudent(): Student | null {
 
 export function storeSession(student: Student, token: string): void {
   setAuthToken(token);
+  try {
+    localStorage.setItem(STUDENT_KEY, JSON.stringify(student));
+  } catch {
+    /* ignore quota / privacy-mode errors */
+  }
+}
+
+/** Persist an updated student snapshot without touching the auth token. */
+export function updateStoredStudent(student: Student): void {
   try {
     localStorage.setItem(STUDENT_KEY, JSON.stringify(student));
   } catch {

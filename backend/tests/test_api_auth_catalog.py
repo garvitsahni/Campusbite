@@ -317,3 +317,67 @@ def test_meals_by_provider_and_filters(client):
     assert high
     assert all(m["protein_g"] is not None and m["protein_g"] >= 20 for m in high)
     assert client.get("/api/meals", params={"provider_id": 9999}).status_code == 404
+
+
+def test_update_student_preferences_partial_and_persisted(client, aarav):
+    _token, headers, student = aarav
+    response = client.patch(
+        "/api/students/me",
+        headers=headers,
+        json={"diet": "egg", "monthly_budget_paise": 520000, "protein_goal_g": None},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["id"] == student["id"]
+    assert body["diet"] == "egg"
+    assert body["monthly_budget_paise"] == 520000
+    assert body["protein_goal_g"] is None
+    assert body["name"] == student["name"]  # omitted fields stay unchanged
+    assert body["email"] == student["email"]
+    # Persisted: a fresh verification returns the updated profile.
+    again = client.post(
+        "/api/auth/verify-email",
+        json={"campus_id": 1, "email": student["email"]},
+    ).json()["student"]
+    assert again["diet"] == "egg"
+    assert again["monthly_budget_paise"] == 520000
+    assert again["protein_goal_g"] is None
+
+
+def test_update_student_name_is_trimmed(client, aarav):
+    _token, headers, _student = aarav
+    response = client.patch(
+        "/api/students/me",
+        headers=headers,
+        json={"name": "  Aarav S.  "},
+    )
+    assert response.status_code == 200
+    assert response.json()["name"] == "Aarav S."
+    assert response.json()["diet"] == "veg"
+
+
+def test_update_student_requires_auth(client):
+    response = client.patch("/api/students/me", json={"diet": "veg"})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+    bad = client.patch(
+        "/api/students/me",
+        headers={"Authorization": "Bearer not-a-real-token"},
+        json={"diet": "veg"},
+    )
+    assert bad.status_code == 401
+    assert bad.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_update_student_validation_errors(client, aarav):
+    _token, headers, _student = aarav
+    bad_diet = client.patch("/api/students/me", headers=headers, json={"diet": "jain"})
+    assert bad_diet.status_code == 422
+    assert bad_diet.json()["error"]["code"] == "VALIDATION_ERROR"
+    blank = client.patch("/api/students/me", headers=headers, json={"name": "   "})
+    assert blank.status_code == 422
+    assert blank.json()["error"]["code"] == "VALIDATION_ERROR"
+    too_much_protein = client.patch(
+        "/api/students/me", headers=headers, json={"protein_goal_g": 501}
+    )
+    assert too_much_protein.status_code == 422

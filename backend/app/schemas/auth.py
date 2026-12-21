@@ -46,6 +46,15 @@ class StudentCreateRequest(BaseModel):
     protein_goal_g: int | None = Field(default=None, ge=0, le=500)
 
 
+class StudentUpdateRequest(BaseModel):
+    """Partial preference update; omitted fields are left unchanged."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    diet: Diet | None = None
+    monthly_budget_paise: int | None = Field(default=None, ge=0)
+    protein_goal_g: int | None = Field(default=None, ge=0, le=500)
+
+
 class StudentCreatedResponse(BaseModel):
     student: StudentOut
     token: str

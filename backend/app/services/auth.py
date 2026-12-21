@@ -10,12 +10,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.errors import EMAIL_ALREADY_REGISTERED, EMAIL_DOMAIN_MISMATCH, NOT_FOUND, AppError
+from app.errors import (
+    EMAIL_ALREADY_REGISTERED,
+    EMAIL_DOMAIN_MISMATCH,
+    NOT_FOUND,
+    VALIDATION_ERROR,
+    AppError,
+)
 from app.models import Campus, Session as SessionModel, Student
 from app.schemas.auth import (
     StudentCreatedResponse,
     StudentCreateRequest,
     StudentOut,
+    StudentUpdateRequest,
     VerifyEmailResponse,
 )
 
@@ -118,3 +125,27 @@ def create_student(
     db.flush()
     token = _issue_session(db, student, now)
     return StudentCreatedResponse(student=StudentOut.model_validate(student), token=token)
+
+
+def update_student(db: Session, student: Student, payload: StudentUpdateRequest) -> Student:
+    """Apply a partial preference update to the signed-in student.
+
+    Omitted fields stay as they are; sending ``protein_goal_g: null`` clears the
+    goal. Email and campus are immutable in the prototype.
+    """
+    changes = payload.model_dump(exclude_unset=True)
+    if "name" in changes:
+        name = (changes["name"] or "").strip()
+        if not name:
+            raise AppError(VALIDATION_ERROR, "Name can't be blank.", 422)
+        student.name = name
+    if "diet" in changes and changes["diet"] is not None:
+        student.diet = changes["diet"]
+    if "monthly_budget_paise" in changes and changes["monthly_budget_paise"] is not None:
+        student.monthly_budget_paise = changes["monthly_budget_paise"]
+    if "protein_goal_g" in changes:
+        student.protein_goal_g = changes["protein_goal_g"]
+    db.add(student)
+    db.commit()
+    db.refresh(student)
+    return student
