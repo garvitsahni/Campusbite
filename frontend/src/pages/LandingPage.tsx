@@ -240,7 +240,7 @@ export default function LandingPage() {
       )}
 
       <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             to="/"
             aria-label="CampusBite home"
@@ -288,7 +288,7 @@ export default function LandingPage() {
             className="pointer-events-none absolute -right-20 top-40 -z-10 h-80 w-80 rounded-full bg-warning/15 blur-3xl"
           />
 
-          <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 pb-12 pt-10 md:px-6 md:pb-16 md:pt-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:px-8 lg:pb-20 lg:pt-20">
+          <div className="mx-auto grid w-full items-center gap-10 px-4 pb-12 pt-10 sm:px-6 md:pb-16 md:pt-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:px-8 lg:pb-20 lg:pt-20">
             <motion.div
               initial={reduce ? false : { opacity: 0, y: 16 }}
               animate={reduce ? undefined : { opacity: 1, y: 0 }}
@@ -401,7 +401,7 @@ export default function LandingPage() {
           </div>
 
           {/* Seeded facts strip */}
-          <div className="mx-auto w-full max-w-7xl px-4 pb-12 md:px-6 lg:px-8 lg:pb-16">
+          <div className="mx-auto w-full px-4 pb-12 sm:px-6 lg:px-8 lg:pb-16">
             <dl className="grid grid-cols-3 gap-3 rounded-card border border-border bg-surface p-4 shadow-soft sm:gap-6 sm:p-6">
               {[
                 { value: "3", label: "demo campuses" },
@@ -422,7 +422,7 @@ export default function LandingPage() {
 
         {/* Features */}
         <section id="features" className="scroll-mt-20 border-t border-border bg-surface-2/40">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 lg:px-8 lg:py-20">
+          <div className="mx-auto w-full px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
             <Reveal className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                 What&apos;s inside
@@ -465,7 +465,7 @@ export default function LandingPage() {
 
         {/* How it works */}
         <section id="how-it-works" className="scroll-mt-20 border-t border-border">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 lg:px-8 lg:py-20">
+          <div className="mx-auto w-full px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
             <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
               <Reveal>
                 <p className="text-xs font-semibold uppercase tracking-wide text-primary">
@@ -515,7 +515,7 @@ export default function LandingPage() {
 
         {/* Kitchens and dish showcase */}
         <section id="kitchens" className="scroll-mt-20 border-t border-border bg-surface-2/40">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 lg:px-8 lg:py-20">
+          <div className="mx-auto w-full px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
             <Reveal className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                 From the seeded demo menu
@@ -590,7 +590,7 @@ export default function LandingPage() {
 
         {/* Final CTA */}
         <section className="border-t border-border">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 lg:px-8 lg:py-16">
+          <div className="mx-auto w-full px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
             <Reveal>
               <div className="relative overflow-hidden rounded-[28px] border border-primary/25 bg-gradient-to-br from-primary/15 via-surface to-surface-2 p-6 shadow-soft sm:p-10">
                 <div
@@ -625,7 +625,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-border bg-surface/60">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-6 md:flex-row md:items-center md:justify-between md:px-6 lg:px-8">
+        <div className="mx-auto flex w-full flex-col gap-3 px-4 py-6 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <Link
             to="/"
             aria-label="CampusBite home"
@@ -648,7 +648,7 @@ export default function LandingPage() {
             </a>
           </nav>
         </div>
-        <div className="mx-auto w-full max-w-7xl px-4 pb-6 md:px-6 lg:px-8">
+        <div className="mx-auto w-full px-4 pb-6 sm:px-6 lg:px-8">
           <p className="border-t border-border pt-4 text-center text-xs leading-relaxed text-muted">
             {DISCLAIMER}
           </p>

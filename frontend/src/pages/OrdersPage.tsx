@@ -168,7 +168,7 @@ export default function OrdersPage() {
   const deliverErrorId = deliverMutation.isError ? deliverMutation.variables : undefined;
 
   return (
-    <section className="mx-auto max-w-2xl space-y-5">
+    <section className="mx-auto w-full space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -242,15 +242,17 @@ export default function OrdersPage() {
           )}
           <div className="space-y-4">
             <p className="num text-xs text-muted">{pluralize(orders.length, "order")}</p>
-            {orders.map((order) => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                highlighted={order.id === placedId}
-                delivering={deliverMutation.isPending && deliverMutation.variables === order.id}
-                onSimulateDelivery={(orderId) => deliverMutation.mutate(orderId)}
-              />
-            ))}
+            <div className="grid gap-4 lg:grid-cols-2">
+              {orders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  highlighted={order.id === placedId}
+                  delivering={deliverMutation.isPending && deliverMutation.variables === order.id}
+                  onSimulateDelivery={(orderId) => deliverMutation.mutate(orderId)}
+                />
+              ))}
+            </div>
           </div>
         </>
       )}

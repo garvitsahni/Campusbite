@@ -148,7 +148,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5">
+    <div className="mx-auto w-full space-y-5">
       <Link
         to="/"
         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-text"
@@ -157,9 +157,9 @@ export default function OnboardingPage() {
         Back to landing
       </Link>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)] lg:items-start lg:gap-10">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-10">
         <div className="space-y-5">
-          <div>
+          <div className="max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
               Demo access
             </p>

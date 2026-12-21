@@ -16,6 +16,7 @@ import { formatPaise, paiseToRupees } from "../lib/format";
 import { useSession } from "../lib/session";
 
 const MORE_LINKS = [
+  { to: "/", label: "Landing page", note: "Public overview and demo entry" },
   { to: "/orders", label: "Your orders", note: "Single-meal orders and simulated delivery" },
   { to: "/fitfuel", label: "FitFuel", note: "Protein-per-rupee discovery" },
   { to: "/reviews/new", label: "Write a review", note: "Campus Food Pulse" },

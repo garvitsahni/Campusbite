@@ -32,10 +32,13 @@ const viewports = [
   { width: 320, height: 740, name: "320" },
   { width: 390, height: 844, name: "390" },
   { width: 414, height: 896, name: "414" },
+  { width: 700, height: 900, name: "700" },
   { width: 768, height: 1024, name: "768" },
   { width: 1024, height: 768, name: "1024" },
   { width: 1280, height: 900, name: "1280" },
   { width: 1440, height: 900, name: "1440" },
+  { width: 1536, height: 864, name: "1536" },
+  { width: 1920, height: 1080, name: "1920" },
 ];
 const states = [
   { name: "guest", auth: null },
@@ -79,6 +82,10 @@ for (const vp of viewports) {
       const result = await page.evaluate(() => {
         const vw = document.documentElement.clientWidth;
         const overflow = document.documentElement.scrollWidth - vw;
+        const mainRect = document.querySelector("main")?.getBoundingClientRect();
+        const frameGap = mainRect
+          ? Math.max(Math.round(mainRect.left), Math.round(vw - mainRect.right))
+          : 0;
         const offenders = [];
         if (overflow > 0) {
           for (const el of document.querySelectorAll("body *")) {
@@ -99,15 +106,16 @@ for (const vp of viewports) {
         return {
           vw,
           overflow,
+          frameGap,
           offenders: offenders.slice(0, 5),
           title: document.querySelector("h1")?.innerText?.slice(0, 40),
         };
       });
       checks += 1;
-      if (result.overflow > 0 || errors.length > 0) {
+      if (result.overflow > 0 || result.frameGap > 1 || errors.length > 0) {
         issues += 1;
         console.log(
-          `${vp.name} ${state.name} ${route} h1=${JSON.stringify(result.title)} overflow=${result.overflow} offenders=${JSON.stringify(result.offenders)} errors=${JSON.stringify(errors.slice(0, 2))}`,
+          `${vp.name} ${state.name} ${route} h1=${JSON.stringify(result.title)} overflow=${result.overflow} frameGap=${result.frameGap} offenders=${JSON.stringify(result.offenders)} errors=${JSON.stringify(errors.slice(0, 2))}`,
         );
       }
       page.off("console", onConsole);

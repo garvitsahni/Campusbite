@@ -126,7 +126,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
       </a>
 
       <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4 md:max-w-7xl md:gap-2 md:px-6 lg:gap-3 lg:px-8">
+        <div className="mx-auto flex h-14 w-full items-center justify-between gap-3 px-4 sm:px-6 md:gap-2 lg:gap-3 lg:px-8">
           <Link
             to="/home"
             aria-label="CampusBite home"
@@ -174,7 +174,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
       <main
         id="main-content"
         className={cx(
-          "mx-auto w-full max-w-md flex-1 px-4 pb-2 pt-4 md:max-w-7xl md:px-6 md:pt-6 lg:px-8",
+          "mx-auto w-full flex-1 px-4 pb-2 pt-4 sm:px-6 md:pt-6 lg:px-8",
           className,
         )}
       >
@@ -183,13 +183,19 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
 
       <footer
         className={cx(
-          "mx-auto w-full max-w-md px-4 pt-6 md:max-w-7xl md:px-6 lg:px-8",
+          "mx-auto w-full px-4 pt-6 sm:px-6 lg:px-8",
           hideNavigation ? "pb-6" : "pb-28 md:pb-6",
         )}
       >
-        <p className="border-t border-border pt-4 text-center text-xs leading-relaxed text-muted">
-          {DISCLAIMER}
-        </p>
+        <div className="flex flex-col items-center gap-2 border-t border-border pt-4 text-center text-xs leading-relaxed text-muted md:flex-row md:justify-between md:gap-4 md:text-left">
+          <p>{DISCLAIMER}</p>
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3 font-medium text-text transition-colors duration-150 hover:bg-surface-2"
+          >
+            Landing page
+          </Link>
+        </div>
       </footer>
 
       {!hideNavigation && (
@@ -198,7 +204,7 @@ export function AppShell({ children, hideNavigation = false, className }: AppShe
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur md:hidden"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="mx-auto grid max-w-md grid-cols-5">
+          <div className="mx-auto grid w-full grid-cols-5">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}

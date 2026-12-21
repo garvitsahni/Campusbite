@@ -74,7 +74,7 @@ export default function CartPage() {
   const preview = previewQuery.data;
 
   return (
-    <section className="mx-auto max-w-2xl space-y-5">
+    <section className="mx-auto w-full space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -110,7 +110,7 @@ export default function CartPage() {
           }
         />
       ) : (
-        <>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] xl:items-start">
           <Card padded={false} className="overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4">
               <div>
@@ -291,7 +291,7 @@ export default function CartPage() {
               </>
             ) : null}
           </Card>
-        </>
+        </div>
       )}
     </section>
   );
