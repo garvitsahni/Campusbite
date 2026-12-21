@@ -14,7 +14,14 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.engines import drops as drops_engine
-from app.errors import DROP_CLOSED, NOT_FOUND, AppError
+from app.engines import mcp_cart
+from app.errors import (
+    DROP_CLOSED,
+    NOT_DROP_HOST,
+    NOT_DROP_PARTICIPANT,
+    NOT_FOUND,
+    AppError,
+)
 from app.models import (
     Campus,
     DropItem,
@@ -25,20 +32,29 @@ from app.models import (
     OrderItem,
     PickupPoint,
     Provider,
+    ProviderCampus,
     Student,
 )
 from app.schemas.drops import (
     BillLineOut,
+    DropBillOut,
+    DropCapOut,
     DropCreateRequest,
     DropJoinOut,
     DropJoinPreviewOut,
     DropJoinRequest,
     DropOut,
     DropProgressOut,
+    DropSplitLineOut,
+    DropTrackingOut,
     DropViewerItemOut,
     DropViewerOut,
+    SharedCartLineOut,
+    SharedCartOut,
     TierOut,
 )
+from app.schemas.mcp import TrackFoodOrderOut
+from app.services import mcp as mcp_service
 from app.services.subscriptions import _student_wallet_total, apply_wallet_credit
 
 DROP_STATUSES = ("open", "locked", "ready", "collected")
@@ -71,6 +87,116 @@ def _tiers_out() -> list[TierOut]:
         TierOut(min_participants=min_p, discount_paise=disc)
         for min_p, disc in sorted(get_settings().drop_tiers)
     ]
+
+
+def _cap_out(check: mcp_cart.CapCheck) -> DropCapOut:
+    return DropCapOut(
+        cap_paise=check.cap_paise,
+        exceeded=check.exceeded,
+        over_by_paise=check.over_by_paise,
+        warning=drops_engine.SHARED_CART_CAP_WARNING if check.exceeded else None,
+    )
+
+
+def _cart_and_bill(
+    db: Session, drop: GroupDrop, participants: list[DropParticipant]
+) -> tuple[SharedCartOut, DropBillOut]:
+    """Aggregate every participant's items into the shared cart and split bill."""
+    rows = db.execute(
+        select(DropParticipant.id, DropParticipant.student_id, DropItem, Meal)
+        .join(DropItem, DropItem.participant_id == DropParticipant.id)
+        .join(Meal, DropItem.meal_id == Meal.id)
+        .where(DropParticipant.drop_id == drop.id)
+        .order_by(DropItem.id)
+    ).all()
+    items_by_participant: dict[int, list[DropViewerItemOut]] = defaultdict(list)
+    shared_qty: dict[int, int] = {}
+    meal_by_id: dict[int, Meal] = {}
+    student_by_participant: dict[int, int] = {}
+    for participant_id, student_id, item, meal in rows:
+        items_by_participant[participant_id].append(
+            DropViewerItemOut(
+                meal_id=meal.id,
+                meal_name=meal.name,
+                qty=item.qty,
+                price_paise=meal.price_paise,
+            )
+        )
+        shared_qty[meal.id] = shared_qty.get(meal.id, 0) + item.qty
+        meal_by_id[meal.id] = meal
+        student_by_participant[participant_id] = student_id
+
+    bill_participants = [
+        drops_engine.BillParticipant(
+            participant_id=p.id,
+            subtotal_paise=sum(
+                item.qty * item.price_paise
+                for item in items_by_participant.get(p.id, [])
+            ),
+        )
+        for p in participants
+    ]
+    bill_lines = drops_engine.compute_bill(bill_participants)
+    summary = drops_engine.shared_cart_bill(bill_lines)
+    cap = _cap_out(summary.cap)
+
+    shared_lines = [
+        SharedCartLineOut(
+            meal_id=meal_id,
+            meal_name=meal_by_id[meal_id].name,
+            qty=qty,
+            price_paise=meal_by_id[meal_id].price_paise,
+            subtotal_paise=meal_by_id[meal_id].price_paise * qty,
+            diet=meal_by_id[meal_id].diet,
+        )
+        for meal_id, qty in shared_qty.items()
+        if qty > 0
+    ]
+    shared_cart = SharedCartOut(
+        items=shared_lines,
+        item_count=sum(line.qty for line in shared_lines),
+        item_total_paise=summary.item_total_paise,
+        total_payable_paise=summary.total_payable_paise,
+        cap=cap,
+    )
+
+    student_ids = {p.student_id for p in participants}
+    names = (
+        dict(
+            db.execute(
+                select(Student.id, Student.name).where(Student.id.in_(student_ids))
+            ).all()
+        )
+        if student_ids
+        else {}
+    )
+    line_by_participant = {line.participant_id: line for line in bill_lines}
+    split_lines: list[DropSplitLineOut] = []
+    for p in participants:
+        line = line_by_participant[p.id]
+        split_lines.append(
+            DropSplitLineOut(
+                participant_id=p.id,
+                student_id=p.student_id,
+                student_name=names.get(p.student_id, f"Student #{p.student_id}"),
+                is_host=p.student_id == drop.host_student_id,
+                items=items_by_participant.get(p.id, []),
+                subtotal_paise=line.subtotal_paise,
+                discount_paise=line.discount_paise,
+                delivery_fee_share_paise=line.delivery_fee_share_paise,
+                payable_paise=line.payable_paise,
+            )
+        )
+    bill = DropBillOut(
+        participants_count=len(participants),
+        item_total_paise=summary.item_total_paise,
+        discount_total_paise=summary.discount_total_paise,
+        delivery_fee_paise=summary.delivery_fee_paise,
+        total_payable_paise=summary.total_payable_paise,
+        cap=cap,
+        lines=split_lines,
+    )
+    return shared_cart, bill
 
 
 def _viewer_out(db: Session, drop: GroupDrop, student: Student) -> DropViewerOut | None:
@@ -146,6 +272,8 @@ def _drop_out(
     assert provider is not None and pickup is not None
     participants = _participants(db, drop.id)
     count = len(participants)
+    shared_cart, bill = _cart_and_bill(db, drop, participants)
+    host = db.get(Student, drop.host_student_id) if drop.host_student_id else None
     viewer = _viewer_out(db, drop, viewer_student) if viewer_student is not None else None
     block = drops_engine.join_block_reason(drop.status, drop.cutoff_at, now)
     if viewer is not None:
@@ -165,6 +293,8 @@ def _drop_out(
         id=drop.id,
         provider_id=drop.provider_id,
         provider_name=provider.name,
+        host_student_id=drop.host_student_id,
+        host_name=host.name if host is not None else None,
         pickup_point_id=drop.pickup_point_id,
         pickup_point_name=pickup.name,
         campus_id=pickup.campus_id,
@@ -179,6 +309,8 @@ def _drop_out(
         joinable=joinable,
         join_block_reason=join_block_reason,
         join_block_message=join_block_message,
+        shared_cart=shared_cart,
+        bill=bill,
         viewer=viewer,
     )
 
@@ -214,13 +346,27 @@ def get_drop(
     return _drop_out(db, drop, now, viewer_student)
 
 
-def create_drop(db: Session, payload: DropCreateRequest, now: datetime) -> DropOut:
+def create_drop(
+    db: Session, payload: DropCreateRequest, now: datetime, student: Student
+) -> DropOut:
     provider = db.get(Provider, payload.provider_id)
     pickup = db.get(PickupPoint, payload.pickup_point_id)
     if provider is None:
         raise AppError(NOT_FOUND, "Provider not found.", 404)
-    if pickup is None:
+    if pickup is None or pickup.campus_id != student.campus_id:
         raise AppError(NOT_FOUND, "Pickup point not found.", 404)
+    link = db.scalar(
+        select(ProviderCampus.provider_id).where(
+            ProviderCampus.provider_id == provider.id,
+            ProviderCampus.campus_id == pickup.campus_id,
+        )
+    )
+    if link is None:
+        raise AppError(
+            "PROVIDER_NOT_ON_CAMPUS",
+            "This kitchen is not available at the selected pickup point.",
+            400,
+        )
     if payload.window_end <= payload.window_start:
         raise AppError("VALIDATION_ERROR", "window_end must be after window_start.", 422)
     if payload.cutoff_at > payload.window_end:
@@ -228,6 +374,7 @@ def create_drop(db: Session, payload: DropCreateRequest, now: datetime) -> DropO
     drop = GroupDrop(
         provider_id=provider.id,
         pickup_point_id=pickup.id,
+        host_student_id=student.id,
         window_start=payload.window_start,
         window_end=payload.window_end,
         cutoff_at=payload.cutoff_at,
@@ -236,7 +383,7 @@ def create_drop(db: Session, payload: DropCreateRequest, now: datetime) -> DropO
     db.add(drop)
     db.commit()
     db.refresh(drop)
-    return _drop_out(db, drop, now)
+    return _drop_out(db, drop, now, student)
 
 
 def _subtotals(db: Session, participants: list[DropParticipant]) -> dict[int, int]:
@@ -439,10 +586,7 @@ def join_drop(
     )
 
 
-def advance_drop(db: Session, drop_id: int, now: datetime) -> DropOut:
-    drop = db.get(GroupDrop, drop_id)
-    if drop is None:
-        raise AppError(NOT_FOUND, "Drop not found.", 404)
+def _advance(db: Session, drop: GroupDrop, now: datetime) -> None:
     next_status = NEXT_STATUS.get(drop.status)
     if next_status is None:
         raise AppError(
@@ -458,5 +602,84 @@ def advance_drop(db: Session, drop_id: int, now: datetime) -> DropOut:
         for order in orders:
             order.status = "delivered"
             order.delivered_at = now
+
+
+def advance_drop(db: Session, drop_id: int, now: datetime) -> DropOut:
+    drop = db.get(GroupDrop, drop_id)
+    if drop is None:
+        raise AppError(NOT_FOUND, "Drop not found.", 404)
+    _advance(db, drop, now)
     db.commit()
     return _drop_out(db, drop, now)
+
+
+def advance_drop_as_host(
+    db: Session, student: Student, drop_id: int, now: datetime
+) -> DropOut:
+    drop = db.get(GroupDrop, drop_id)
+    if drop is None:
+        raise AppError(NOT_FOUND, "Drop not found.", 404)
+    if drop.host_student_id != student.id:
+        raise AppError(
+            NOT_DROP_HOST, "Only the drop host can advance this drop.", 403
+        )
+    _advance(db, drop, now)
+    db.commit()
+    return _drop_out(db, drop, now, student)
+
+
+def get_drop_tracking(
+    db: Session, student: Student, drop_id: int, now: datetime
+) -> DropTrackingOut:
+    drop = db.get(GroupDrop, drop_id)
+    if drop is None:
+        raise AppError(NOT_FOUND, "Drop not found.", 404)
+    provider = db.get(Provider, drop.provider_id)
+    pickup = db.get(PickupPoint, drop.pickup_point_id)
+    assert provider is not None and pickup is not None
+    participant = db.scalar(
+        select(DropParticipant).where(
+            DropParticipant.drop_id == drop.id,
+            DropParticipant.student_id == student.id,
+        )
+    )
+    if drop.host_student_id != student.id and participant is None:
+        raise AppError(
+            NOT_DROP_PARTICIPANT,
+            "Only the drop host or its participants can track this drop.",
+            403,
+        )
+    own_order = (
+        db.scalar(
+            select(Order)
+            .where(
+                Order.group_drop_id == drop.id,
+                Order.student_id == student.id,
+            )
+            .order_by(Order.id.desc())
+        )
+        if participant is not None
+        else None
+    )
+    arguments = {"orderId": own_order.id} if own_order is not None else {}
+    call = mcp_service.call_tool(
+        db, student, "track_food_order", arguments, now
+    )
+    result = TrackFoodOrderOut.model_validate(call.result)
+    orders = [order for order in result.orders if order.drop_id == drop.id]
+    status_message = result.status_message
+    if not orders and drop.status != "collected":
+        status_message = "No simulated order has been placed for this drop yet."
+    return DropTrackingOut(
+        drop_id=drop.id,
+        drop_status=drop.status,
+        provider_name=provider.name,
+        pickup_point_name=pickup.name,
+        window_start=drop.window_start,
+        window_end=drop.window_end,
+        orders=orders,
+        status_message=status_message,
+        source=call.source,
+        simulated=call.simulated,
+        duration_ms=call.duration_ms,
+    )

@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
+import { Chip } from "../components/Chip";
 import { ConfirmSheet, type ConfirmSheetBreakdownRow } from "../components/ConfirmSheet";
 import { DietDot } from "../components/DietDot";
 import { EmptyState } from "../components/EmptyState";
@@ -36,6 +37,7 @@ import { cx } from "../lib/cx";
 import {
   DROP_STATUS_CLASS,
   DROP_STATUS_LABEL,
+  NEXT_DROP_STATUS,
 } from "../lib/drops";
 import { describeError, errorCode } from "../lib/errors";
 import {
@@ -664,6 +666,375 @@ function JoinForm({
   );
 }
 
+function SharedCartCard({ drop }: { drop: Drop }) {
+  const cart = drop.shared_cart;
+  return (
+    <Card raised className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Shared cart
+          </p>
+          <h2 className="mt-0.5 font-display text-xl font-semibold text-text">
+            {pluralize(cart.item_count, "item")} from {pluralize(cart.items.length, "dish", "dishes")}
+          </h2>
+        </div>
+        <SimulatedBadge />
+      </div>
+
+      {cart.items.length === 0 ? (
+        <EmptyState
+          title="The shared cart is empty"
+          description="When friends join this drop with their meals, everyone's items appear here."
+        />
+      ) : (
+        <ul className="divide-y divide-border rounded-input border border-border">
+          {cart.items.map((item) => (
+            <li
+              key={item.meal_id}
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
+            >
+              <div className="min-w-0">
+                <p className="font-medium text-text">{item.meal_name}</p>
+                <p className="num mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                  <DietDot diet={item.diet} size="sm" />
+                  {DIET_LABEL[item.diet]} · {item.qty} × {formatPaise(item.price_paise)}
+                </p>
+              </div>
+              <span className="num shrink-0 font-medium text-text">
+                {formatPaise(item.subtotal_paise)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <dl className="space-y-1.5 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <dt className="text-muted">Items total</dt>
+          <dd className="num font-medium text-text">{formatPaise(cart.item_total_paise)}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <dt className="text-muted">Group total after unlocked discounts</dt>
+          <dd className="num font-semibold text-text">
+            {formatPaise(cart.total_payable_paise)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-1.5">
+          <dt className="text-muted">Builders Club order cap</dt>
+          <dd className="num font-medium text-text">{formatPaise(cart.cap.cap_paise)}</dd>
+        </div>
+      </dl>
+
+      {cart.cap.exceeded && (
+        <div
+          role="alert"
+          className="rounded-input border border-warning/50 bg-warning/10 px-3 py-2.5 text-sm leading-relaxed text-text"
+        >
+          <p className="font-semibold">
+            {cart.cap.warning ??
+              "Shared cart total exceeds the Builders Club order cap. You can still continue in this prototype."}
+          </p>
+          <p className="num mt-1 text-xs text-muted">
+            Cap {formatPaise(cart.cap.cap_paise)} · over by{" "}
+            {formatPaise(cart.cap.over_by_paise)} (warning only)
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function HostBillCard({ drop }: { drop: Drop }) {
+  const bill = drop.bill;
+  return (
+    <Card raised className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Host review
+          </p>
+          <h2 className="mt-0.5 font-display text-xl font-semibold text-text">
+            Final bill &amp; per-person split
+          </h2>
+        </div>
+        <SimulatedBadge />
+      </div>
+
+      {bill.lines.length === 0 ? (
+        <EmptyState
+          title="No participant bills yet"
+          description="Once students join with items, the engine computes each person's discount, fee share and payable amount."
+        />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-2 rounded-input bg-surface-2 p-3 text-xs sm:grid-cols-3">
+            <div>
+              <dt className="text-muted">Participants</dt>
+              <dd className="num mt-0.5 text-sm font-semibold text-text">
+                {bill.participants_count}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Items total</dt>
+              <dd className="num mt-0.5 text-sm font-semibold text-text">
+                {formatPaise(bill.item_total_paise)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Group discounts</dt>
+              <dd className="num mt-0.5 text-sm font-semibold text-text">
+                −{formatPaise(bill.discount_total_paise)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Delivery fee split</dt>
+              <dd className="num mt-0.5 text-sm font-semibold text-text">
+                {formatPaise(bill.delivery_fee_paise)}
+              </dd>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-muted">Total payable</dt>
+              <dd className="num mt-0.5 text-base font-semibold text-text">
+                {formatPaise(bill.total_payable_paise)}
+              </dd>
+            </div>
+          </dl>
+
+          <ul className="space-y-2">
+            {bill.lines.map((line) => (
+              <li
+                key={line.participant_id}
+                className="rounded-input border border-border p-3 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium text-text">{line.student_name}</p>
+                  <div className="flex items-center gap-1.5">
+                    {line.is_host && <Chip>Host</Chip>}
+                    <span className="num font-semibold text-text">
+                      {formatPaise(line.payable_paise)}
+                    </span>
+                  </div>
+                </div>
+                {line.items.length > 0 && (
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {line.items
+                      .map((item) => `${item.qty}× ${item.meal_name}`)
+                      .join(", ")}
+                  </p>
+                )}
+                <dl className="num mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  <div>
+                    <dt className="inline">Subtotal </dt>
+                    <dd className="inline font-medium text-text">
+                      {formatPaise(line.subtotal_paise)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">Discount </dt>
+                    <dd className="inline font-medium text-text">
+                      −{formatPaise(line.discount_paise)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">Delivery share </dt>
+                    <dd className="inline font-medium text-text">
+                      {formatPaise(line.delivery_fee_share_paise)}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          {bill.cap.exceeded && (
+            <p className="text-xs leading-relaxed text-muted">
+              Builders Club cap {formatPaise(bill.cap.cap_paise)} exceeded by{" "}
+              {formatPaise(bill.cap.over_by_paise)}. Warning only — the prototype flow stays
+              usable.
+            </p>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+const HOST_ADVANCE_LABEL: Record<string, string> = {
+  locked: "Lock drop & mark preparing",
+  ready: "Mark ready for pickup",
+  collected: "Mark collected",
+};
+
+function HostControlsCard({ drop }: { drop: Drop }) {
+  const queryClient = useQueryClient();
+  const nextStatus = NEXT_DROP_STATUS[drop.status];
+  const mutation = useMutation({
+    mutationFn: () => api.advanceDropAsHost(drop.id),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["drop", drop.id], updated);
+      void queryClient.invalidateQueries({ queryKey: ["drops"] });
+      void queryClient.invalidateQueries({ queryKey: ["tracking", drop.id] });
+    },
+  });
+
+  if (!nextStatus) return null;
+
+  return (
+    <Card raised className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Host controls
+          </p>
+          <h2 className="mt-0.5 font-display text-xl font-semibold text-text">
+            Simulate order progress
+          </h2>
+        </div>
+        <SimulatedBadge />
+      </div>
+      <p className="text-xs leading-relaxed text-muted">
+        Host-only control in this prototype. It advances the simulated order status and the
+        adapter&apos;s <span className="num">track_food_order</span> result; no real order is
+        placed.
+      </p>
+      {mutation.isError && (
+        <p
+          role="alert"
+          className="rounded-input border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-text"
+        >
+          {errorBannerText(mutation.error)}
+        </p>
+      )}
+      <Button
+        loading={mutation.isPending}
+        onClick={() => mutation.mutate()}
+        fullWidth
+      >
+        {HOST_ADVANCE_LABEL[nextStatus] ?? `Advance to ${nextStatus}`}
+      </Button>
+    </Card>
+  );
+}
+
+function TrackingCard({ dropId }: { dropId: number }) {
+  const trackingQuery = useQuery({
+    queryKey: ["tracking", dropId],
+    queryFn: ({ signal }) => api.getDropTracking(dropId, signal),
+    retry: false,
+  });
+
+  return (
+    <Card raised className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Simulated order tracking
+          </p>
+          <h2 className="mt-0.5 font-display text-xl font-semibold text-text">
+            Track this drop
+          </h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {trackingQuery.data && (
+            <SimulatedBadge
+              label={trackingQuery.data.source === "stub" ? "Stub" : trackingQuery.data.source}
+            />
+          )}
+          <SimulatedBadge />
+        </div>
+      </div>
+
+      {trackingQuery.isPending ? (
+        <div className="space-y-2" role="status" aria-label="Loading tracking" aria-busy="true">
+          <Skeleton className="h-14 w-full" rounded="md" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      ) : trackingQuery.isError ? (
+        <ErrorState
+          title="Couldn't load tracking"
+          message={describeError(trackingQuery.error)}
+          code={errorCode(trackingQuery.error)}
+          onRetry={() => void trackingQuery.refetch()}
+        />
+      ) : trackingQuery.data.orders.length === 0 ? (
+        <EmptyState
+          title="No simulated order yet"
+          description={
+            trackingQuery.data.status_message ??
+            "Join the drop with items to create a simulated order."
+          }
+        />
+      ) : (
+        <ul className="space-y-2">
+          {trackingQuery.data.orders.map((order) => (
+            <li
+              key={order.order_id}
+              className="rounded-input border border-border p-3 text-sm"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium text-text">{order.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                    {order.subtitle}
+                  </p>
+                </div>
+                <span className="num shrink-0 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-text">
+                  {order.order_status.replace(/_/g, " ")}
+                </span>
+              </div>
+              <p className="num mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                <span>Order #{order.order_id}</span>
+                {order.progress_percentage && (
+                  <span>Progress {order.progress_percentage}%</span>
+                )}
+                {order.eta_text && <span>{order.eta_text}</span>}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="text-xs text-muted">
+          {trackingQuery.data
+            ? `${trackingQuery.data.provider_name} · ${trackingQuery.data.pickup_point_name}${
+                trackingQuery.data.duration_ms !== undefined
+                  ? ` · ${trackingQuery.data.duration_ms} ms`
+                  : ""
+              }`
+            : "Calls the local Stub adapter."}
+        </p>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={trackingQuery.isFetching}
+          onClick={() => void trackingQuery.refetch()}
+        >
+          Refresh tracking
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function JoinShareCard({ drop }: { drop: Drop }) {
+  const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+  return (
+    <Card raised className="space-y-2 text-center">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+        Invite friends
+      </p>
+      <QRCard
+        value={shareUrl}
+        title="Scan to join this drop"
+        subtitle={`${drop.provider_name} · ${drop.pickup_point_name}`}
+        caption="Share this link or show the QR so friends can open this drop and join with their items."
+        size={180}
+      />
+    </Card>
+  );
+}
+
 function ClosedNotice({ drop }: { drop: Drop }) {
   return (
     <Card raised className="space-y-4 border-warning/40 bg-warning/5">
@@ -794,6 +1165,9 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
 
   const drop = dropQuery.data;
   const viewer = drop.viewer;
+  const isHost =
+    drop.host_student_id !== null && drop.host_student_id === student.id;
+  const canTrack = isHost || viewer !== null;
   const isOpenForJoin = drop.joinable && viewer === null;
   const preview = joinSheet?.preview;
   const sheetBreakdown: ConfirmSheetBreakdownRow[] = preview
@@ -859,6 +1233,14 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
           <p className="mt-1 text-sm text-muted">
             {formatIstDateTime(drop.window_start)} – {formatIstTime(drop.window_end)}
           </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <p className="text-sm text-muted">
+              {drop.host_name ? `Hosted by ${drop.host_name}` : "Host not recorded"}
+            </p>
+            {isHost && (
+              <Chip className="border-primary/40 bg-primary/10">You&apos;re hosting</Chip>
+            )}
+          </div>
         </div>
         <span className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
           <DropStatusPill status={drop.status} />
@@ -881,6 +1263,18 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
               {actionError}
             </FeedbackBanner>
           )}
+
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+            <div className="space-y-5">
+              <SharedCartCard drop={drop} />
+              {isHost && <HostControlsCard drop={drop} />}
+              {canTrack && <TrackingCard dropId={drop.id} />}
+              <HostBillCard drop={drop} />
+            </div>
+            <aside className="space-y-5 lg:sticky lg:top-20">
+              <DropInfoCard drop={drop} />
+            </aside>
+          </div>
 
           <JoinedContent
             drop={drop}
@@ -905,6 +1299,11 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
               </FeedbackBanner>
             )}
 
+            <SharedCartCard drop={drop} />
+            <HostBillCard drop={drop} />
+            {isHost && <HostControlsCard drop={drop} />}
+            {canTrack && <TrackingCard dropId={drop.id} />}
+
             {isOpenForJoin ? (
               <JoinForm
                 drop={drop}
@@ -924,6 +1323,7 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
           </div>
 
           <aside className="space-y-5 lg:sticky lg:top-20">
+            {isOpenForJoin && <JoinShareCard drop={drop} />}
             <DropInfoCard drop={drop} />
             {isOpenForJoin && (
               <Card className="space-y-2 bg-surface-2/60">

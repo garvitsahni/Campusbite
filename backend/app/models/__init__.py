@@ -186,6 +186,9 @@ class GroupDrop(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id"))
     pickup_point_id: Mapped[int] = mapped_column(ForeignKey("pickup_points.id"))
+    host_student_id: Mapped[int | None] = mapped_column(
+        ForeignKey("students.id"), nullable=True, index=True
+    )
     window_start: Mapped[datetime] = mapped_column(DateTime)
     window_end: Mapped[datetime] = mapped_column(DateTime)
     cutoff_at: Mapped[datetime] = mapped_column(DateTime)

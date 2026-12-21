@@ -339,6 +339,8 @@ export interface Drop {
   id: number;
   provider_id: number;
   provider_name: string;
+  host_student_id: number | null;
+  host_name: string | null;
   pickup_point_id: number;
   pickup_point_name: string;
   campus_id: number;
@@ -353,8 +355,192 @@ export interface Drop {
   joinable: boolean;
   join_block_reason: string | null;
   join_block_message: string | null;
+  shared_cart: SharedCart;
+  bill: DropBill;
   viewer: DropViewer | null;
   simulated: boolean;
+}
+
+export interface DropCap {
+  cap_paise: number;
+  exceeded: boolean;
+  over_by_paise: number;
+  warning: string | null;
+}
+
+export interface SharedCartLine {
+  meal_id: number;
+  meal_name: string;
+  qty: number;
+  price_paise: number;
+  subtotal_paise: number;
+  diet: Diet;
+}
+
+export interface SharedCart {
+  items: SharedCartLine[];
+  item_count: number;
+  item_total_paise: number;
+  total_payable_paise: number;
+  cap: DropCap;
+}
+
+export interface DropSplitLine {
+  participant_id: number;
+  student_id: number;
+  student_name: string;
+  is_host: boolean;
+  items: DropViewerItem[];
+  subtotal_paise: number;
+  discount_paise: number;
+  delivery_fee_share_paise: number;
+  payable_paise: number;
+}
+
+export interface DropBill {
+  participants_count: number;
+  item_total_paise: number;
+  discount_total_paise: number;
+  delivery_fee_paise: number;
+  total_payable_paise: number;
+  cap: DropCap;
+  lines: DropSplitLine[];
+}
+
+export interface McpTrackedOrder {
+  order_id: number;
+  drop_id: number | null;
+  title: string;
+  subtitle: string;
+  eta_text: string | null;
+  order_status: string;
+  progress_percentage: string | null;
+  pickup_window_start: string | null;
+  pickup_window_end: string | null;
+}
+
+export interface DropTracking {
+  drop_id: number;
+  drop_status: DropStatus;
+  provider_name: string;
+  pickup_point_name: string;
+  window_start: string;
+  window_end: string;
+  orders: McpTrackedOrder[];
+  status_message: string | null;
+  source: string;
+  simulated: boolean;
+  duration_ms: number;
+}
+
+export interface McpToolCall<T = Record<string, unknown>> {
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  result: T;
+  source: string;
+  simulated: boolean;
+  duration_ms: number;
+}
+
+export interface McpAddress {
+  id: number;
+  address_line: string;
+  phone_number: string | null;
+  address_category: string;
+  address_tag: string | null;
+}
+
+export interface McpAddressesResult {
+  source: string;
+  simulated: boolean;
+  addresses: McpAddress[];
+  pagination: {
+    page: number;
+    page_size: number;
+    total: number;
+    total_pages: number;
+    has_more: boolean;
+  };
+  resolution: {
+    default_address_id: number | null;
+    resolution_source: string;
+    needs_user_clarification: boolean;
+    candidate_address_ids: number[];
+  };
+}
+
+export interface McpRestaurant {
+  id: number;
+  name: string;
+  cuisines: string[];
+  avg_rating: number | null;
+  total_ratings: number;
+  cost_for_two_paise: number | null;
+  area_name: string | null;
+  distance_km: number;
+  delivery_time_minutes: number | null;
+  veg: boolean;
+  offer: string | null;
+  image_url: string | null;
+  availability_status: string;
+}
+
+export interface McpSearchResult {
+  source: string;
+  simulated: boolean;
+  restaurants: McpRestaurant[];
+  dishes: Array<{
+    id: number;
+    name: string;
+    price_paise: number;
+    is_veg: boolean;
+    category: string;
+    restaurant_id: number;
+    restaurant_name: string;
+  }>;
+  next_offset: number | null;
+  query: string;
+  total_restaurants: number;
+  has_more: boolean;
+}
+
+export interface McpMenuItem {
+  id: number;
+  name: string;
+  description: string | null;
+  price_paise: number;
+  in_stock: boolean;
+  is_veg: boolean;
+  image_url: string | null;
+}
+
+export interface McpMenuCategory {
+  title: string;
+  category_id: string;
+  image_url: string | null;
+  total_items: number;
+  has_more_items: boolean;
+  items: McpMenuItem[];
+}
+
+export interface McpMenuResult {
+  source: string;
+  simulated: boolean;
+  restaurant: {
+    id: number;
+    name: string;
+    area_name: string | null;
+    cuisines: string[];
+    avg_rating: number | null;
+    total_ratings: number;
+    cost_for_two_paise: number | null;
+    is_open: boolean;
+  };
+  categories: McpMenuCategory[];
+  total_categories: number;
+  page: number;
+  page_size: number;
+  has_more: boolean;
 }
 
 export interface DropListParams {
@@ -904,6 +1090,20 @@ export const api = {
     }),
   advanceDrop: (dropId: number) =>
     request<Drop>(`/admin/drops/${dropId}/advance`, { method: "POST" }),
+  advanceDropAsHost: (dropId: number) =>
+    request<Drop>(`/drops/${dropId}/advance`, { method: "POST" }),
+  getDropTracking: (dropId: number, signal?: AbortSignal) =>
+    request<DropTracking>(`/drops/${dropId}/tracking`, { signal }),
+
+  // Swiggy Food MCP adapter (local Stub by default)
+  callMcpTool: <T = Record<string, unknown>>(
+    toolName: string,
+    args: Record<string, unknown> = {},
+  ) =>
+    request<McpToolCall<T>>(`/mcp/tools/${toolName}`, {
+      method: "POST",
+      body: args,
+    }),
 
   // single-meal cart orders
   previewOrder: (items: OrderItemInput[], signal?: AbortSignal) =>

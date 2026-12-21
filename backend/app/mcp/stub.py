@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -810,20 +810,39 @@ class StubSwiggyMcpAdapter(McpAdapter):
         )
 
     def track_food_order(self, args: TrackFoodOrderArgs) -> TrackFoodOrderOut:
+        hosted_drop_ids = list(
+            self.db.scalars(
+                select(GroupDrop.id).where(
+                    GroupDrop.host_student_id == self.student.id
+                )
+            )
+        )
         if args.orderId is not None:
             order = self.db.get(Order, args.orderId)
-            if order is None or order.student_id != self.student.id:
+            if order is None:
+                raise AppError(NOT_FOUND, "Order not found.", 404)
+            hosted = order.group_drop_id in hosted_drop_ids
+            if order.student_id != self.student.id and not hosted:
                 raise AppError(NOT_FOUND, "Order not found.", 404)
             orders = [order]
         else:
+            stmt = select(Order).where(
+                Order.student_id == self.student.id,
+                Order.status != "delivered",
+            )
+            if hosted_drop_ids:
+                stmt = select(Order).where(
+                    or_(
+                        and_(
+                            Order.student_id == self.student.id,
+                            Order.status != "delivered",
+                        ),
+                        Order.group_drop_id.in_(hosted_drop_ids),
+                    )
+                )
             orders = list(
                 self.db.scalars(
-                    select(Order)
-                    .where(
-                        Order.student_id == self.student.id,
-                        Order.status != "delivered",
-                    )
-                    .order_by(Order.placed_at.desc(), Order.id.desc())
+                    stmt.order_by(Order.placed_at.desc(), Order.id.desc())
                 )
             )
         tracked = [self._tracked_order(order) for order in orders]

@@ -7,8 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.config import Settings, get_settings
+from app.engines import mcp_cart
 
 DROP_CLOSED = "DROP_CLOSED"
+SHARED_CART_CAP_WARNING = (
+    "Shared cart total exceeds the Builders Club order cap. "
+    "You can still continue in this prototype."
+)
 
 
 @dataclass(frozen=True)
@@ -99,3 +104,35 @@ def compute_bill(
             )
         )
     return lines
+
+
+@dataclass(frozen=True)
+class SharedCartBill:
+    item_total_paise: int
+    discount_total_paise: int
+    delivery_fee_paise: int
+    total_payable_paise: int
+    cap: "mcp_cart.CapCheck"
+
+
+def shared_cart_bill(
+    lines: Sequence[DropBillLine], settings: Settings | None = None
+) -> SharedCartBill:
+    """Aggregate the shared drop cart and apply the Builders Club cap rule.
+
+    The cap applies to the total the group would pay (items minus unlocked
+    discounts plus the delivery fee). Exceeding it is a warning only.
+    """
+    s = settings or get_settings()
+    item_total = sum(line.subtotal_paise for line in lines)
+    discount_total = sum(line.discount_paise for line in lines)
+    delivery_total = sum(line.delivery_fee_share_paise for line in lines)
+    total_payable = sum(line.payable_paise for line in lines)
+    cap = mcp_cart.check_cart_cap(total_payable, settings=s)
+    return SharedCartBill(
+        item_total_paise=item_total,
+        discount_total_paise=discount_total,
+        delivery_fee_paise=delivery_total,
+        total_payable_paise=total_payable,
+        cap=cap,
+    )

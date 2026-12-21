@@ -456,6 +456,7 @@ def seed(session: Session, now: datetime | None = None) -> None:
         drop = GroupDrop(
             provider_id=providers[p_idx].id,
             pickup_point_id=c1_pp[0].id,
+            host_student_id=participants[0].id if participants else None,
             window_start=window_start,
             window_end=window_end,
             cutoff_at=cutoff,

@@ -12,6 +12,7 @@ from app.schemas.drops import (
     DropJoinPreviewOut,
     DropJoinRequest,
     DropOut,
+    DropTrackingOut,
 )
 from app.services import drops as drop_service
 
@@ -34,11 +35,11 @@ def list_drops(
 @router.post("/drops", response_model=DropOut, status_code=201)
 def create_drop(
     payload: DropCreateRequest,
-    _student: Student = Depends(get_current_student),
+    student: Student = Depends(get_current_student),
     db: Session = Depends(get_db),
     now: datetime = Depends(get_now),
 ) -> DropOut:
-    return drop_service.create_drop(db, payload, now)
+    return drop_service.create_drop(db, payload, now, student)
 
 
 @router.get("/drops/{drop_id}", response_model=DropOut)
@@ -71,6 +72,26 @@ def join_drop(
     now: datetime = Depends(get_now),
 ) -> DropJoinOut:
     return drop_service.join_drop(db, student, drop_id, payload, now)
+
+
+@router.post("/drops/{drop_id}/advance", response_model=DropOut)
+def advance_drop_as_host(
+    drop_id: int,
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+) -> DropOut:
+    return drop_service.advance_drop_as_host(db, student, drop_id, now)
+
+
+@router.get("/drops/{drop_id}/tracking", response_model=DropTrackingOut)
+def get_drop_tracking(
+    drop_id: int,
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+) -> DropTrackingOut:
+    return drop_service.get_drop_tracking(db, student, drop_id, now)
 
 
 @router.post("/admin/drops/{drop_id}/advance", response_model=DropOut)

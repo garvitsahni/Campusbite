@@ -10,6 +10,7 @@ from app.engines.drops import (
     fee_split,
     join_block_reason,
     progress,
+    shared_cart_bill,
     tier_discount_paise,
 )
 
@@ -130,3 +131,35 @@ def test_bill_respects_config():
         (500, 500, 5000),
         (500, 500, 5000),
     ]
+
+
+def test_shared_cart_bill_empty_and_aggregates_lines():
+    assert shared_cart_bill([]).total_payable_paise == 0
+    assert shared_cart_bill([]).cap.exceeded is False
+    lines = compute_bill(
+        [BillParticipant(1, 5000), BillParticipant(2, 8000), BillParticipant(3, 3000)]
+    )
+    summary = shared_cart_bill(lines)
+    assert summary.item_total_paise == 16000
+    assert summary.discount_total_paise == 3000  # tier 1: 1000 off each
+    assert summary.delivery_fee_paise == 3000
+    assert summary.total_payable_paise == 16000
+    assert summary.cap.exceeded is False
+    assert summary.cap.over_by_paise == 0
+
+
+def test_shared_cart_bill_cap_is_strictly_above_limit_and_warning_only():
+    at_cap = Settings(drop_tiers=(), drop_delivery_fee_paise=1000, mcp_cart_cap_paise=10000)
+    lines = compute_bill(
+        [BillParticipant(1, 9000), BillParticipant(2, 9000)], at_cap
+    )  # 18000 + 1000 = 19000
+    assert shared_cart_bill(lines, at_cap).cap.exceeded is True
+    exact = Settings(drop_tiers=(), drop_delivery_fee_paise=1000, mcp_cart_cap_paise=19000)
+    check = shared_cart_bill(lines, exact)
+    assert check.total_payable_paise == 19000
+    assert check.cap.exceeded is False
+    assert check.cap.over_by_paise == 0
+    over = Settings(drop_tiers=(), drop_delivery_fee_paise=1000, mcp_cart_cap_paise=18999)
+    check_over = shared_cart_bill(lines, over)
+    assert check_over.cap.exceeded is True
+    assert check_over.cap.over_by_paise == 1

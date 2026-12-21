@@ -199,9 +199,14 @@ export default function DropsPage() {
             price, and the delivery fee is split equally at the pickup point.
           </p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
-          Payments &amp; delivery <SimulatedBadge />
-        </span>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <LinkButton to="/drops/new" size="sm">
+            Start a drop
+          </LinkButton>
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
+            Payments &amp; delivery <SimulatedBadge />
+          </span>
+        </div>
       </header>
 
       {dropsQuery.isPending ? (
@@ -218,9 +223,14 @@ export default function DropsPage() {
           title="No drops at your campus yet"
           description="When a campus kitchen opens a group drop, it will show up here with live tier progress."
           action={
-            <LinkButton to="/discover" variant="secondary" size="sm">
-              Browse kitchens
-            </LinkButton>
+            <div className="flex flex-wrap justify-center gap-2">
+              <LinkButton to="/drops/new" size="sm">
+                Start a drop
+              </LinkButton>
+              <LinkButton to="/discover" variant="secondary" size="sm">
+                Browse kitchens
+              </LinkButton>
+            </div>
           }
         />
       ) : (

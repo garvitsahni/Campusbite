@@ -4,6 +4,7 @@ import { AppShell } from "./components/AppShell";
 import CartPage from "./pages/CartPage";
 import DiscoverPage from "./pages/DiscoverPage";
 import DropDetailPage from "./pages/DropDetailPage";
+import StartDropPage from "./pages/StartDropPage";
 import DropsPage from "./pages/DropsPage";
 import FitFuelPage from "./pages/FitFuelPage";
 import HomePage from "./pages/HomePage";
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/mess/plan" element={<PlanBuilderPage />} />
         <Route path="/mess" element={<MyMessPage />} />
         <Route path="/drops" element={<DropsPage />} />
+        <Route path="/drops/new" element={<StartDropPage />} />
         <Route path="/drops/:dropId" element={<DropDetailPage />} />
         <Route path="/reviews/new" element={<ReviewComposerPage />} />
         <Route path="/fitfuel" element={<FitFuelPage />} />
