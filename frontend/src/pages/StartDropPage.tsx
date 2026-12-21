@@ -9,6 +9,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { ArrowLeftIcon, MapPinIcon } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
+import { McpActivityDrawer } from "../components/McpActivityDrawer";
 import { SimulatedBadge } from "../components/SimulatedBadge";
 import { Skeleton } from "../components/Skeleton";
 import { TextField } from "../components/TextField";
@@ -267,9 +268,12 @@ function StartDropForm() {
           Search campus kitchens through the Swiggy Food MCP adapter, pick a
           restaurant and pickup point, then share the drop link or QR with friends.
         </p>
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
-          Adapter source: local Stub <SimulatedBadge />
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
+            Adapter source: local Stub <SimulatedBadge />
+          </span>
+          <McpActivityDrawer />
+        </div>
       </header>
 
       {actionError && (

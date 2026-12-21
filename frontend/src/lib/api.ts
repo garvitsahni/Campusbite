@@ -442,6 +442,17 @@ export interface McpToolCall<T = Record<string, unknown>> {
   duration_ms: number;
 }
 
+export interface McpActivity {
+  id: number;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  result_summary: string;
+  duration_ms: number;
+  source: string;
+  simulated: boolean;
+  created_at: string;
+}
+
 export interface McpAddress {
   id: number;
   address_line: string;
@@ -1104,6 +1115,8 @@ export const api = {
       method: "POST",
       body: args,
     }),
+  getMcpActivity: (limit = 50, signal?: AbortSignal) =>
+    request<McpActivity[]>("/mcp/activity", { query: { limit }, signal }),
 
   // single-meal cart orders
   previewOrder: (items: OrderItemInput[], signal?: AbortSignal) =>

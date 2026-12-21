@@ -7,6 +7,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { ChevronRightIcon, MapPinIcon } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
+import { McpActivityDrawer } from "../components/McpActivityDrawer";
 import { ProgressTiers } from "../components/ProgressTiers";
 import { SimulatedBadge } from "../components/SimulatedBadge";
 import { Skeleton } from "../components/Skeleton";
@@ -200,9 +201,12 @@ export default function DropsPage() {
           </p>
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <LinkButton to="/drops/new" size="sm">
-            Start a drop
-          </LinkButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <LinkButton to="/drops/new" size="sm">
+              Start a drop
+            </LinkButton>
+            <McpActivityDrawer />
+          </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
             Payments &amp; delivery <SimulatedBadge />
           </span>

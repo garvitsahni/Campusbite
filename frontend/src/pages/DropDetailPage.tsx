@@ -16,6 +16,7 @@ import {
   MapPinIcon,
 } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
+import { McpActivityDrawer } from "../components/McpActivityDrawer";
 import { PriceTag } from "../components/PriceTag";
 import { ProgressTiers } from "../components/ProgressTiers";
 import { QRCard } from "../components/QRCard";
@@ -1219,7 +1220,10 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
         >
           <ArrowLeftIcon /> All drops
         </Link>
-        <CopyJoinLinkButton />
+        <div className="flex flex-wrap items-center gap-2">
+          <CopyJoinLinkButton />
+          <McpActivityDrawer />
+        </div>
       </div>
 
       <header className="flex flex-wrap items-start justify-between gap-3">
