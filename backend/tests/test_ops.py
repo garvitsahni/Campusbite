@@ -214,6 +214,151 @@ def test_ops_metrics_equal_independent_sql_aggregates(client, engine):
         }
 
 
+def test_ops_pilot_metrics_equal_independent_sql_aggregates(client, engine):
+    settings = get_settings()
+    response = client.get("/api/ops/metrics")
+    assert response.status_code == 200, response.text
+    body = response.json()
+
+    pilot = body["pilot"]
+    assert pilot["simulated"] is True
+    rows = pilot["metrics"]
+    assert [row["key"] for row in rows] == [
+        "orders_per_drop",
+        "drop_fill_rate_pct",
+        "delivery_fee_saved_per_student_paise",
+        "repeat_participation_pct",
+    ]
+    metrics = {row["key"]: row for row in rows}
+    for row in rows:
+        assert row["simulated"] is True
+        assert row["label"] and row["unit"] and row["formula"]
+        assert row["counts"]
+
+    first_tier = min(threshold for threshold, _discount in settings.drop_tiers)
+    with engine.connect() as conn:
+        drop_rows = conn.execute(
+            text(
+                """
+                SELECT d.id, COUNT(p.id)
+                FROM group_drops d
+                LEFT JOIN drop_participants p ON p.drop_id = d.id
+                GROUP BY d.id
+                """
+            )
+        ).all()
+        drops_count = len(drop_rows)
+        filled_drops = sum(
+            1 for _drop_id, participants in drop_rows if participants >= first_tier
+        )
+        drop_orders = int(
+            conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM orders WHERE group_drop_id IS NOT NULL"
+                )
+            ).scalar_one()
+        )
+        participant_rows = int(
+            conn.execute(
+                text("SELECT COUNT(*) FROM drop_participants")
+            ).scalar_one()
+        )
+        drops_with_participants = int(
+            conn.execute(
+                text(
+                    "SELECT COUNT(DISTINCT drop_id) FROM drop_participants"
+                )
+            ).scalar_one()
+        )
+        distinct_students = int(
+            conn.execute(
+                text(
+                    "SELECT COUNT(DISTINCT student_id) FROM drop_participants"
+                )
+            ).scalar_one()
+        )
+        repeat_students = int(
+            conn.execute(
+                text(
+                    """
+                    SELECT COUNT(*) FROM (
+                        SELECT student_id
+                        FROM drop_participants
+                        GROUP BY student_id
+                        HAVING COUNT(*) >= 2
+                    )
+                    """
+                )
+            ).scalar_one()
+        )
+
+    expected_orders_per_drop = (
+        round(drop_orders / drops_count, 2) if drops_count else 0.0
+    )
+    expected_fill_rate = (
+        round(100.0 * filled_drops / drops_count, 1) if drops_count else 0.0
+    )
+    total_saved_paise = (
+        participant_rows * settings.single_delivery_fee_paise
+        - drops_with_participants * settings.drop_delivery_fee_paise
+    )
+    expected_saved_per_student = (
+        total_saved_paise // distinct_students if distinct_students else 0
+    )
+    expected_repeat_pct = (
+        round(100.0 * repeat_students / distinct_students, 1)
+        if distinct_students
+        else 0.0
+    )
+
+    assert drops_count == 4
+    assert filled_drops == 3
+    assert drop_orders == 4
+    assert participant_rows == 15
+    assert drops_with_participants == 4
+    assert distinct_students == 6
+    assert repeat_students == 5
+
+    orders_per_drop = metrics["orders_per_drop"]
+    assert orders_per_drop["value"] == expected_orders_per_drop == 1.0
+    assert orders_per_drop["counts"] == {
+        "drop_orders": drop_orders,
+        "drops": drops_count,
+    }
+    assert "group_drop_id" in orders_per_drop["formula"]
+
+    fill_rate = metrics["drop_fill_rate_pct"]
+    assert fill_rate["value"] == expected_fill_rate == 75.0
+    assert fill_rate["value"] == body["drop_fill_rate_pct"]
+    assert fill_rate["counts"] == {
+        "filled_drops": filled_drops,
+        "drops": drops_count,
+        "first_tier_participants": first_tier,
+    }
+    assert str(first_tier) in fill_rate["formula"]
+
+    saved = metrics["delivery_fee_saved_per_student_paise"]
+    assert saved["value"] == expected_saved_per_student == 3000
+    assert isinstance(saved["value"], int)
+    assert saved["counts"] == {
+        "drop_participants": participant_rows,
+        "drops_with_participants": drops_with_participants,
+        "distinct_students": distinct_students,
+        "single_delivery_fee_paise": settings.single_delivery_fee_paise,
+        "drop_delivery_fee_paise": settings.drop_delivery_fee_paise,
+        "total_saved_paise": total_saved_paise,
+    }
+    assert str(settings.single_delivery_fee_paise) in saved["formula"]
+    assert str(settings.drop_delivery_fee_paise) in saved["formula"]
+
+    repeat = metrics["repeat_participation_pct"]
+    assert repeat["value"] == expected_repeat_pct == 83.3
+    assert repeat["counts"] == {
+        "repeat_students": repeat_students,
+        "distinct_students": distinct_students,
+    }
+
+
 def test_ops_moderation_lists_only_held_reviews(client, engine):
     response = client.get("/api/ops/moderation")
     assert response.status_code == 200, response.text

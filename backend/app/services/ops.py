@@ -12,7 +12,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.models import (
     DropParticipant,
     GroupDrop,
@@ -29,6 +29,8 @@ from app.schemas.ops import (
     OpsHeldReviewOut,
     OpsMetrics,
     OpsOrdersPoint,
+    OpsPilotMetricOut,
+    OpsPilotOut,
     OpsProviderRating,
     OpsTotals,
 )
@@ -103,17 +105,132 @@ def _subscription_rates(db: Session) -> tuple[float, float]:
     )
 
 
-def _drop_fill_rate(db: Session) -> float:
-    settings = get_settings()
+def _drop_fill_counts(
+    db: Session, settings: Settings
+) -> tuple[int, int, int]:
     first_tier = min(threshold for threshold, _discount in settings.drop_tiers)
     rows = db.execute(
         select(GroupDrop.id, func.count(DropParticipant.id))
         .outerjoin(DropParticipant, DropParticipant.drop_id == GroupDrop.id)
         .group_by(GroupDrop.id)
     ).all()
-    total_drops = len(rows)
     filled = sum(1 for _drop_id, participants in rows if participants >= first_tier)
-    return _pct(filled, total_drops)
+    return filled, len(rows), first_tier
+
+
+def _pilot_metrics(db: Session, settings: Settings) -> OpsPilotOut:
+    filled_drops, drops_count, first_tier = _drop_fill_counts(db, settings)
+    drop_fill_rate = _pct(filled_drops, drops_count)
+
+    drop_orders = (
+        db.scalar(
+            select(func.count(Order.id)).where(Order.group_drop_id.is_not(None))
+        )
+        or 0
+    )
+    orders_per_drop = (
+        round(drop_orders / drops_count, 2) if drops_count > 0 else 0.0
+    )
+
+    drop_participants = (
+        db.scalar(select(func.count(DropParticipant.id))) or 0
+    )
+    drops_with_participants = (
+        db.scalar(select(func.count(func.distinct(DropParticipant.drop_id)))) or 0
+    )
+    distinct_students = (
+        db.scalar(select(func.count(func.distinct(DropParticipant.student_id)))) or 0
+    )
+    repeat_students = (
+        db.scalar(
+            select(func.count()).select_from(
+                select(DropParticipant.student_id)
+                .group_by(DropParticipant.student_id)
+                .having(func.count(DropParticipant.id) >= 2)
+                .subquery()
+            )
+        )
+        or 0
+    )
+
+    single_fee = settings.single_delivery_fee_paise
+    drop_fee = settings.drop_delivery_fee_paise
+    total_saved_paise = (
+        drop_participants * single_fee - drops_with_participants * drop_fee
+    )
+    saved_per_student_paise = (
+        total_saved_paise // distinct_students if distinct_students > 0 else 0
+    )
+    repeat_participation_pct = _pct(repeat_students, distinct_students)
+
+    return OpsPilotOut(
+        simulated=True,
+        metrics=[
+            OpsPilotMetricOut(
+                key="orders_per_drop",
+                label="Orders per drop",
+                value=orders_per_drop,
+                unit="orders / drop",
+                format="decimal",
+                counts={"drop_orders": drop_orders, "drops": drops_count},
+                formula=(
+                    "drop-linked orders (orders.group_drop_id set) / all group "
+                    "drops, rounded to 2 decimals"
+                ),
+            ),
+            OpsPilotMetricOut(
+                key="drop_fill_rate_pct",
+                label="Drop fill rate",
+                value=drop_fill_rate,
+                unit="%",
+                format="percent",
+                counts={
+                    "filled_drops": filled_drops,
+                    "drops": drops_count,
+                    "first_tier_participants": first_tier,
+                },
+                formula=(
+                    f"drops with >= {first_tier} participants / all group drops "
+                    "* 100, rounded to 1 decimal"
+                ),
+            ),
+            OpsPilotMetricOut(
+                key="delivery_fee_saved_per_student_paise",
+                label="Delivery fee saved per student",
+                value=saved_per_student_paise,
+                unit="paise / student",
+                format="paise",
+                counts={
+                    "drop_participants": drop_participants,
+                    "drops_with_participants": drops_with_participants,
+                    "distinct_students": distinct_students,
+                    "single_delivery_fee_paise": single_fee,
+                    "drop_delivery_fee_paise": drop_fee,
+                    "total_saved_paise": total_saved_paise,
+                },
+                formula=(
+                    f"(drop participant rows * {single_fee} paise single fee - "
+                    f"drops with participants * {drop_fee} paise group fee) / "
+                    "distinct students in drops, integer paise"
+                ),
+            ),
+            OpsPilotMetricOut(
+                key="repeat_participation_pct",
+                label="Repeat participation",
+                value=repeat_participation_pct,
+                unit="%",
+                format="percent",
+                counts={
+                    "repeat_students": repeat_students,
+                    "distinct_students": distinct_students,
+                },
+                formula=(
+                    "students in >= 2 drops / distinct students in drops * 100, "
+                    "rounded to 1 decimal"
+                ),
+            ),
+        ],
+    )
 
 
 def _ratings_by_provider(db: Session) -> list[OpsProviderRating]:
@@ -137,7 +254,14 @@ def _count(db: Session, model) -> int:
 
 
 def metrics(db: Session, now: datetime) -> OpsMetrics:
+    settings = get_settings()
     utilization_pct, skip_rate_pct = _subscription_rates(db)
+    pilot = _pilot_metrics(db, settings)
+    drop_fill_rate = next(
+        metric.value
+        for metric in pilot.metrics
+        if metric.key == "drop_fill_rate_pct"
+    )
     held_reviews_count = (
         db.scalar(
             select(func.count(Review.id)).where(Review.status == "held_for_safety")
@@ -156,9 +280,10 @@ def metrics(db: Session, now: datetime) -> OpsMetrics:
         subscription_utilization_pct=utilization_pct,
         skip_rate_pct=skip_rate_pct,
         average_rating_by_provider=_ratings_by_provider(db),
-        drop_fill_rate_pct=_drop_fill_rate(db),
+        drop_fill_rate_pct=float(drop_fill_rate),
         held_reviews_count=held_reviews_count,
         totals=totals,
+        pilot=pilot,
     )
 
 

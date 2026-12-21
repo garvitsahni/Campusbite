@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -30,6 +31,22 @@ class OpsTotals(BaseModel):
     meal_instances: int
 
 
+class OpsPilotMetricOut(BaseModel):
+    key: str
+    label: str
+    value: float | int
+    unit: str
+    format: Literal["decimal", "percent", "paise"]
+    counts: dict[str, int]
+    formula: str
+    simulated: bool = True
+
+
+class OpsPilotOut(BaseModel):
+    simulated: bool = True
+    metrics: list[OpsPilotMetricOut]
+
+
 class OpsMetrics(BaseModel):
     orders_per_day: list[OpsOrdersPoint]
     subscription_utilization_pct: float
@@ -38,6 +55,7 @@ class OpsMetrics(BaseModel):
     drop_fill_rate_pct: float
     held_reviews_count: int
     totals: OpsTotals
+    pilot: OpsPilotOut
 
 
 class OpsHeldReviewOut(BaseModel):

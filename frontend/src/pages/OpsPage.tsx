@@ -28,6 +28,7 @@ import {
   type DropStatus,
   type OpsHeldReview,
   type OpsOrdersPoint,
+  type OpsPilotMetric,
   type OpsProviderRating,
 } from "../lib/api";
 import { cx } from "../lib/cx";
@@ -39,6 +40,7 @@ import {
 import { describeError, errorCode } from "../lib/errors";
 import {
   formatIstDateTime,
+  formatPaise,
   parseIsoDate,
   pluralize,
 } from "../lib/format";
@@ -110,6 +112,55 @@ function ChartHeading({ title, description }: { title: string; description: stri
       <h2 className="text-lg font-semibold leading-snug text-text">{title}</h2>
       <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>
     </div>
+  );
+}
+
+function formatPilotValue(metric: OpsPilotMetric): string {
+  if (metric.format === "paise") return formatPaise(metric.value);
+  if (metric.format === "percent") return `${metric.value.toFixed(1)}%`;
+  return metric.value.toFixed(2);
+}
+
+function PilotMetricsCard({ metrics }: { metrics: OpsPilotMetric[] }) {
+  return (
+    <Card className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <ChartHeading
+            title="Pilot metrics"
+            description="Seeded demo data, not live transactions. Each value is derived only from database rows and shows its formula and underlying counts."
+          />
+        </div>
+        <SimulatedBadge />
+      </div>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map((metric) => (
+          <li
+            key={metric.key}
+            className="flex min-w-0 flex-col rounded-card border border-border bg-surface-2/40 p-3.5"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+              {metric.label}
+            </p>
+            <p className="num mt-2 break-words font-display text-[28px] font-semibold leading-none text-text">
+              {formatPilotValue(metric)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted">{metric.unit}</p>
+            <p className="mt-3 break-words text-[11px] leading-relaxed text-muted">
+              <span className="font-medium text-text">Formula:</span> {metric.formula}
+            </p>
+            <dl className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted">
+              {Object.entries(metric.counts).map(([key, value]) => (
+                <div key={key} className="flex min-w-0 items-center gap-1">
+                  <dt className="break-all">{key}</dt>
+                  <dd className="num font-medium text-text">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -382,6 +433,8 @@ export default function OpsPage() {
         />
       ) : metrics ? (
         <div className="space-y-4">
+          <PilotMetricsCard metrics={metrics.pilot.metrics} />
+
           {metrics.orders_per_day.length === 0 ? (
             <EmptyState
               title="No history yet"

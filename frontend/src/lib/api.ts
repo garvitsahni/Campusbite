@@ -767,6 +767,24 @@ export interface OpsProviderRating {
   review_count: number;
 }
 
+export type OpsPilotFormat = "decimal" | "percent" | "paise";
+
+export interface OpsPilotMetric {
+  key: string;
+  label: string;
+  value: number;
+  unit: string;
+  format: OpsPilotFormat;
+  counts: Record<string, number>;
+  formula: string;
+  simulated: boolean;
+}
+
+export interface OpsPilot {
+  simulated: boolean;
+  metrics: OpsPilotMetric[];
+}
+
 export interface OpsMetrics {
   orders_per_day: OpsOrdersPoint[];
   subscription_utilization_pct: number;
@@ -781,6 +799,7 @@ export interface OpsMetrics {
     orders: number;
     meal_instances: number;
   };
+  pilot: OpsPilot;
 }
 
 export interface OpsHeldReview {
