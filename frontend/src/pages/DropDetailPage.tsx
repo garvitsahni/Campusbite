@@ -1315,6 +1315,16 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
               />
             </Card>
 
+            {previewMutation.isPending && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-input border border-border bg-surface-2/60 px-3 py-2 text-sm text-muted"
+              >
+                Calculating your join preview from the pricing engine&hellip;
+              </p>
+            )}
+
             {actionError && (
               <FeedbackBanner tone="error" onDismiss={() => setActionError(null)}>
                 {actionError}

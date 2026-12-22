@@ -542,6 +542,36 @@ function SignedInHome({ student }: { student: Student }) {
         </div>
       </section>
 
+      <section
+        aria-labelledby="start-drop-heading"
+        className="flex flex-col gap-4 rounded-card border border-primary/35 bg-gradient-to-br from-primary/10 via-surface to-surface p-5 shadow-soft sm:flex-row sm:items-center sm:justify-between md:p-6"
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Campus Drops
+          </p>
+          <h2
+            id="start-drop-heading"
+            className="mt-1 font-display text-2xl font-semibold leading-tight text-text"
+          >
+            Order together, unlock group prices
+          </h2>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+            Start a drop with your friends from one campus kitchen. Everyone joins
+            by link or QR, the shared cart fills up, and each discount tier lowers
+            every participant&apos;s bill.
+          </p>
+        </div>
+        <LinkButton
+          to="/drops/new"
+          size="md"
+          className="w-full shrink-0 sm:w-auto"
+        >
+          Start a Drop
+          <ArrowRightIcon />
+        </LinkButton>
+      </section>
+
       <section aria-label="Shortcuts" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ShortcutCard
           to="/orders"

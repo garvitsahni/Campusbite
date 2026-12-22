@@ -19,10 +19,10 @@ Ops dashboard) are built and tested. See `docs/PHASES.md` for the phase log.
 - **Discover** — campus providers with Bayesian rating, review count, price range, diet tags and distance; filter by diet, max price and min protein.
 - **Virtual Mess** — build a multi-slot plan with per-slot kitchen selection, weekly schedule and 7/28-day terms; transparent pricing quote; skip/pause confirmations that state the exact wallet-credit consequence; calendar with scheduled/skipped/paused states.
 - **Cart & simulated ordering** — add meals from one campus kitchen to the cart (header cart badge), review the server-priced bill and delivery fee, place a simulated order, track it on **Your orders**, and mark it delivered (simulated) to unlock a verified review. Payment and delivery always show a `Simulated` badge.
-- **Campus Drops** — join an open drop (or copy its join link), pick items, preview the group-discount tier and delivery-fee split, join, and get a client-side QR collection pass. Drop lifecycle can be advanced from `/ops` (simulated).
+- **Campus Drops** — start a drop through the Swiggy Food MCP adapter Stub (search kitchens, pick a pickup point and window), share the link/QR, join with items (AI group assistant can suggest quantities from "4 of us, 2 veg, under 150 each"), watch the shared cart and tier progress, view the host bill/per-person split, track the simulated order and show a QR collection pass; an MCP activity drawer lists adapter calls. Drop lifecycle can be advanced by the host or from `/ops` (simulated).
 - **Food Pulse** — write a review from a delivered order; eligibility is engine-decided, food-safety keywords are held for moderation and never published; provider pages show published reviews, Bayesian rating and a review summary (AI-assisted or rule-based).
 - **FitFuel** — filter by diet, calories, protein and price; rank by protein per rupee; natural-language search ("high protein veg under 120") with a deterministic fallback; every nutrition value carries its source label.
-- **Ops dashboard** — Recharts metrics (orders/day, utilization, skip rate, provider ratings, drop fill rate), moderation queue and simulated drop controls.
+- **Ops dashboard** — Recharts metrics (orders/day, utilization, skip rate, provider ratings, drop fill rate), labelled **Simulated** pilot metrics with formulas and counts (orders per drop, drop fill rate, delivery fee saved per student, repeat participation), moderation queue and simulated drop controls.
 - **AI fallbacks** — with no `GEMINI_API_KEY`, all AI features return deterministic output labelled "Rule-based"; with a key they use Gemini and show "AI-assisted".
 
 ## Quickstart
@@ -50,9 +50,16 @@ npm run lint
 
 Health check: `GET http://localhost:8000/api/health` -> `{"status":"ok"}`.
 
-The demo script for a 4-minute walkthrough lives in `docs/DEMO_SCRIPT.md`.
-Demo student: pick **Dronacharya College of Engineering** and verify
-`aarav@dronacharya.edu.example` (simulated — no email is sent).
+Reset the demo (database seed + browser local state) with one command from the repo root while the frontend is running:
+
+```bash
+npm run demo:reset
+```
+
+It re-runs the deterministic backend seed, then opens `http://localhost:5173/?reset=1` in your default browser, which clears `cb_token`, `cb_student`, `cb_cart` and `cb-theme` from local/session storage before loading the landing page. Set `DEMO_FRONTEND_URL` if your frontend runs elsewhere, or `DEMO_RESET_NO_OPEN=1` to only print the reset URL. `npm run demo:reset` is also documented in `docs/DEMO_SCRIPT.md`.
+
+The demo script for a 3-minute Drops-led walkthrough lives in `docs/DEMO_SCRIPT.md`.
+Demo student: on `/onboarding` pick **Dronacharya College of Engineering** and tap **Open CampusBite** (no signup, verification code or email — simulated session for the seeded student).
 
 ## Docs
 

@@ -7,6 +7,31 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>CampusBite</title>
     <script>
+      // One-command demo reset opens /?reset=1 to clear CampusBite's browser state.
+      try {
+        var resetParams = new URLSearchParams(window.location.search);
+        if (resetParams.get("reset") === "1") {
+          [window.localStorage, window.sessionStorage].forEach(function (store) {
+            var keys = [];
+            for (var i = 0; i < store.length; i += 1) {
+              var key = store.key(i);
+              if (key && key.indexOf("cb") === 0) keys.push(key);
+            }
+            keys.forEach(function (key) {
+              store.removeItem(key);
+            });
+          });
+          resetParams.delete("reset");
+          var remaining = resetParams.toString();
+          window.history.replaceState(
+            null,
+            "",
+            window.location.pathname + (remaining ? "?" + remaining : "") + window.location.hash
+          );
+        }
+      } catch (e) {
+        /* storage unavailable: nothing to clear */
+      }
       // Apply a saved manual theme before first paint to avoid a flash.
       try {
         var saved = localStorage.getItem("cb-theme");
