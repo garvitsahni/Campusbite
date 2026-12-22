@@ -8,7 +8,7 @@ import { formatIstDateTime } from "../lib/format";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
-import { SimulatedBadge } from "./SimulatedBadge";
+import { McpModeBadge, McpModeNotice, McpSourceBadge } from "./McpModeBadge";
 import { Skeleton } from "./Skeleton";
 
 const ACTIVITY_LIMIT = 50;
@@ -81,12 +81,14 @@ function ActivityDrawerPanel({ onClose }: { onClose: () => void }) {
               <h2 id={titleId} className="font-display text-xl font-semibold text-text">
                 MCP activity
               </h2>
-              <SimulatedBadge label="Stub" />
+              <McpModeBadge />
             </div>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Swiggy Food MCP adapter tool calls recorded by the backend, newest first. The
-              local Stub reads seeded CampusBite data and never places a real order.
+              Swiggy Food MCP adapter tool calls recorded by the backend, newest first.
+              Live mode calls Swiggy discovery and cart tools only; order placement stays
+              simulated and never places a real order.
             </p>
+            <McpModeNotice className="mt-2" />
           </div>
           <button
             ref={closeRef}
@@ -137,7 +139,6 @@ function ActivityDrawerPanel({ onClose }: { onClose: () => void }) {
               </div>
               <ul className="space-y-3">
                 {rows.map((row) => {
-                  const sourceLabel = row.source === "stub" ? "Stub" : row.source;
                   return (
                     <li
                       key={row.id}
@@ -148,7 +149,7 @@ function ActivityDrawerPanel({ onClose }: { onClose: () => void }) {
                           {row.tool_name}
                         </p>
                         <span className="flex shrink-0 flex-wrap items-center gap-1.5">
-                          <SimulatedBadge label={sourceLabel} />
+                          <McpSourceBadge source={row.source} />
                           <span className="num rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text">
                             {row.duration_ms} ms
                           </span>

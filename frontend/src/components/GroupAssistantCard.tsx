@@ -9,6 +9,7 @@ import { Chip } from "./Chip";
 import { DietDot } from "./DietDot";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
+import { McpModeBadge, McpSourceBadge } from "./McpModeBadge";
 import { SimulatedBadge } from "./SimulatedBadge";
 import { Skeleton } from "./Skeleton";
 import { TextField } from "./TextField";
@@ -85,7 +86,7 @@ export function GroupAssistantCard({
             filters; the deterministic engine picks meals and calculates totals.
           </p>
         </div>
-        <SimulatedBadge label="Stub adapter" />
+        <McpModeBadge />
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
@@ -270,9 +271,7 @@ export function GroupAssistantCard({
 
           <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
             Adapter result source:
-            <SimulatedBadge
-              label={result.adapter_source === "stub" ? "Stub" : result.adapter_source}
-            />
+            <McpSourceBadge source={result.adapter_source} />
             {result.simulated ? "Money and order flow simulated." : ""}
           </p>
         </div>

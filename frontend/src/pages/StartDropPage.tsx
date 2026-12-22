@@ -10,6 +10,11 @@ import { ErrorState } from "../components/ErrorState";
 import { ArrowLeftIcon, MapPinIcon } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
 import { McpActivityDrawer } from "../components/McpActivityDrawer";
+import {
+  McpModeBadge,
+  McpModeNotice,
+  McpSourceBadge,
+} from "../components/McpModeBadge";
 import { SimulatedBadge } from "../components/SimulatedBadge";
 import { Skeleton } from "../components/Skeleton";
 import { TextField } from "../components/TextField";
@@ -128,7 +133,7 @@ function MenuPreview({
             · {menu.total_categories} categories from the adapter (preview only)
           </span>
         </p>
-        <SimulatedBadge label="Stub adapter" />
+        <McpSourceBadge source={menuQuery.data.source} />
       </div>
       {menu.categories.length === 0 ? (
         <EmptyState
@@ -270,11 +275,13 @@ function StartDropForm() {
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
-            Adapter source: local Stub <SimulatedBadge />
+            Adapter source: <McpModeBadge />
           </span>
           <McpActivityDrawer />
         </div>
       </header>
+
+      <McpModeNotice />
 
       {actionError && (
         <p

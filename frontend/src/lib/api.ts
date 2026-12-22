@@ -453,6 +453,16 @@ export interface McpActivity {
   created_at: string;
 }
 
+export interface McpStatus {
+  mode: "stub" | "live";
+  active_source: "stub" | "live";
+  label: string;
+  live_url: string | null;
+  token_present: boolean;
+  fallback_active: boolean;
+  notice: string | null;
+}
+
 export interface McpAddress {
   id: number;
   address_line: string;
@@ -1163,7 +1173,7 @@ export const api = {
   getDropTracking: (dropId: number, signal?: AbortSignal) =>
     request<DropTracking>(`/drops/${dropId}/tracking`, { signal }),
 
-  // Swiggy Food MCP adapter (local Stub by default)
+  // Swiggy Food MCP adapter (Stub by default; live mode falls back to Stub)
   callMcpTool: <T = Record<string, unknown>>(
     toolName: string,
     args: Record<string, unknown> = {},
@@ -1174,6 +1184,8 @@ export const api = {
     }),
   getMcpActivity: (limit = 50, signal?: AbortSignal) =>
     request<McpActivity[]>("/mcp/activity", { query: { limit }, signal }),
+  getMcpStatus: (signal?: AbortSignal) =>
+    request<McpStatus>("/mcp/status", { signal }),
 
   // single-meal cart orders
   previewOrder: (items: OrderItemInput[], signal?: AbortSignal) =>

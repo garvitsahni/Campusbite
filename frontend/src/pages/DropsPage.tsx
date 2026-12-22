@@ -8,6 +8,7 @@ import { ErrorState } from "../components/ErrorState";
 import { ChevronRightIcon, MapPinIcon } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
 import { McpActivityDrawer } from "../components/McpActivityDrawer";
+import { McpModeBadge, McpModeNotice } from "../components/McpModeBadge";
 import { ProgressTiers } from "../components/ProgressTiers";
 import { SimulatedBadge } from "../components/SimulatedBadge";
 import { Skeleton } from "../components/Skeleton";
@@ -205,6 +206,7 @@ export default function DropsPage() {
             <LinkButton to="/drops/new" size="sm">
               Start a drop
             </LinkButton>
+            <McpModeBadge />
             <McpActivityDrawer />
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
@@ -212,6 +214,8 @@ export default function DropsPage() {
           </span>
         </div>
       </header>
+
+      <McpModeNotice />
 
       {dropsQuery.isPending ? (
         <DropsSkeleton />

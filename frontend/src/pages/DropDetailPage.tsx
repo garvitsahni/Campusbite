@@ -18,6 +18,11 @@ import {
 } from "../components/Icons";
 import { LinkButton } from "../components/LinkButton";
 import { McpActivityDrawer } from "../components/McpActivityDrawer";
+import {
+  McpModeBadge,
+  McpModeNotice,
+  McpSourceBadge,
+} from "../components/McpModeBadge";
 import { PriceTag } from "../components/PriceTag";
 import { ProgressTiers } from "../components/ProgressTiers";
 import { QRCard } from "../components/QRCard";
@@ -955,9 +960,7 @@ function TrackingCard({ dropId }: { dropId: number }) {
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {trackingQuery.data && (
-            <SimulatedBadge
-              label={trackingQuery.data.source === "stub" ? "Stub" : trackingQuery.data.source}
-            />
+            <McpSourceBadge source={trackingQuery.data.source} />
           )}
           <SimulatedBadge />
         </div>
@@ -1021,7 +1024,7 @@ function TrackingCard({ dropId }: { dropId: number }) {
                   ? ` · ${trackingQuery.data.duration_ms} ms`
                   : ""
               }`
-            : "Calls the local Stub adapter."}
+            : "Calls the MCP adapter; delivery status is simulated."}
         </p>
         <Button
           variant="secondary"
@@ -1239,10 +1242,13 @@ function DropDetail({ student, dropId }: { student: Student; dropId: number }) {
           <ArrowLeftIcon /> All drops
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          <McpModeBadge />
           <CopyJoinLinkButton />
           <McpActivityDrawer />
         </div>
       </div>
+
+      <McpModeNotice />
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
