@@ -80,6 +80,7 @@ What live mode does:
 - `fetch_food_coupons`, `apply_food_coupon` and `track_food_order` are not on the live allowlist; they continue to be served by the local Stub and are labelled `Stub` in the MCP activity drawer.
 - Group-discount tiers, fee splits, bills, the Builders Club cap and coupons remain in our deterministic engines.
 - On any login/expiry/network/transport failure the affected call falls back to the local Stub, the UI shows a visible `Stub fallback` notice, and `GET /api/mcp/status` reports `active_source: "stub"`. The demo never crashes. A later successful live call clears the notice.
+- Live discovery and cart calls need at least one saved delivery address on your Swiggy account (the `addressId`/`explicitAddressId` returned by `get_addresses`). With no saved address, live `get_addresses` returns an empty list and `search_restaurants` reports `addressId is required`; add an address in Swiggy or switch `SWIGGY_MCP_MODE=stub` for the offline seeded demo.
 
 The live-client tests mock all MCP traffic (`backend/tests/test_mcp_live.py`) and make no live network calls in CI.
 
