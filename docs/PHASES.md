@@ -23,6 +23,7 @@ Each phase ends with a git commit `phase-N: ...` and pasted raw output of the ex
 | 16 | Pilot metrics on `/ops`: orders/drop, fill rate, delivery fee saved/student, repeat participation, formulas + `Simulated` label | Metrics-equals-SQL tests pass; build/lint pass |
 | 17 | Demo polish at 390px: Home Start a Drop CTA, Drops loading/empty/error states, one-command demo reset | Build/lint pass; test suite passes; reset command verified |
 | 18 | 3-minute Drops-led `docs/DEMO_SCRIPT.md` update | Docs updated; final `pytest -q`, build, lint pasted |
+| 19 | Live Swiggy MCP client behind the adapter (PRD F16): `SWIGGY_MCP_MODE=stub\|live` default `stub`, official MCP Python SDK over Streamable HTTP, OAuth 2.1 + PKCE with `http://localhost` redirect and git-ignored token file, live allowlist (`get_addresses`, `search_restaurants`, `search_menu`, `get_restaurant_menu`, `update_food_cart`, `get_food_cart`) with `place_food_order` hard-blocked, normalisation into existing schemas in integer paise, deterministic engines unchanged, Stub fallback + visible notice on auth/network failure, `Live: Swiggy MCP`/`Stub` badge + activity drawer, mocked-MCP tests, README setup | `pytest -q`, `npm run build`, `npm run lint` pass; live-client/allowlist/normalisation/fallback mocked tests pass; no live network calls in CI |
 
 ## Tracked deferrals (agents: add here instead of leaving TODOs in code)
 - [ ] Playwright smoke test (nice to have)

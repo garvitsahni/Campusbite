@@ -74,7 +74,7 @@ Submission for Swiggy Food for Thought 2.0 (22 Dec 2026) judges problem-solution
 
 ### F10. Swiggy MCP adapter (backend) + MCP activity drawer
 - One backend adapter interface mirrors these real Swiggy Food MCP tool names and argument shapes from `https://mcp.swiggy.com/builders/docs/reference/food/`: `get_addresses`, `search_restaurants`, `get_restaurant_menu`, `update_food_cart`, `get_food_cart`, `fetch_food_coupons`, `apply_food_coupon`, `track_food_order`.
-- Default implementation is a local **Stub** built from seeded campus data so demos work offline. A live client can replace it behind the same interface later; the prototype never calls a real order-placing tool (`place_food_order`) and never publishes/deploys anything publicly.
+- Default implementation is a local **Stub** built from seeded campus data so demos work offline. A live client can replace it behind the same interface (F16: `SWIGGY_MCP_MODE=live`); the prototype never calls a real order-placing tool (`place_food_order`) and never publishes/deploys anything publicly.
 - Every adapter tool call is recorded (tool name, arguments, short result, duration ms, source) and exposed in an **MCP activity** drawer on the Drops screens with an explicit `Stub` label.
 - AC: unit/API tests cover each stub tool and the activity log; unknown tools/empty search/invalid ids fail cleanly; activity endpoint returns newest first with a `Stub` source.
 
@@ -103,8 +103,19 @@ Submission for Swiggy Food for Thought 2.0 (22 Dec 2026) judges problem-solution
 ### F15. Three-minute Drops-led demo script
 - `docs/DEMO_SCRIPT.md` becomes a 3-minute script led by the Campus Drops journey (start drop → adapter restaurant search → share link/QR → friends join/shared cart/tier unlock → host bill/split → simulated order tracking/QR pickup → assistant → ops metrics), keeping reviews, mess, FitFuel and roadmap reachable.
 
+### F16. Live Swiggy MCP client behind the adapter (Phase 19; authorised scope extension)
+- `SWIGGY_MCP_MODE=stub|live`, default `stub`. `live` connects to `https://mcp.swiggy.com/food` with the official MCP Python SDK (Streamable HTTP) using OAuth 2.1 + PKCE, Dynamic Client Registration and `http://localhost` as the redirect URI. Access and refresh tokens live only in a git-ignored local file; tokens are never logged, returned by an API or committed. The token file is covered by `.gitignore`.
+- Live mode may call only `get_addresses`, `search_restaurants`, `search_menu`, `get_restaurant_menu`, `update_food_cart` and `get_food_cart`. `place_food_order` is hard-blocked in code (`MCP_ORDER_BLOCKED`) and covered by a test that proves it cannot reach the transport. Order placing and delivery stay simulated and keep the `Simulated` badge.
+- Live tool results are normalised at the adapter boundary into the existing `app/schemas/mcp.py` contracts (integer paise, stable integer IDs, no invented ratings/offers/delivery times). Group-discount tiers, fee split, bills, the Builders Club cap and coupons stay in our deterministic engines.
+- Tools that are not on the live allowlist (`fetch_food_coupons`, `apply_food_coupon`, `track_food_order`) are served locally by the Stub adapter, so coupons and simulated tracking keep working and are labelled `Stub` in the activity feed.
+- Any live failure (not signed in, expired/revoked token, network down, MCP error, unknown live ID) falls back to the local Stub for that call with a visible notice; the demo never crashes. `GET /api/mcp/status` reports the active mode, whether live is active or fell back, and the notice.
+- The UI shows a `Live: Swiggy MCP` or `Stub` badge (from `GET /api/mcp/status`) and keeps showing every tool call in the MCP activity drawer with its source and duration.
+- `python -m app.mcp.login` performs the OAuth 2.1 + PKCE browser sign-in and stores tokens; `--status` and `--logout` inspect/clear the local token file. README documents the setup.
+- Tests use mocked MCP tool responses; no live calls run in CI.
+- AC: allowlist and `place_food_order` block tests, normalisation tests (rupee → paise), OAuth PKCE/token-store tests, fallback + status endpoint tests pass; existing routes/features/tests keep passing; `pytest -q`, `npm run build`, `npm run lint` pass.
+
 ## 5. Out of scope
-Real payments, real Swiggy API/order placement calls (the MCP adapter ships with a local Stub and a replaceable interface; no credentials are required or committed), real delivery tracking, real push notifications, multi-city, provider self-serve onboarding, native mobile apps. Real Swiggy MCP usage is represented by the adapter contract + recorded tool activity and always shows a `Stub` label unless a live client is explicitly configured later. Simulated flows show a "Simulated" badge where they appear in a flow.
+Real payments, real Swiggy order placement calls (live mode is limited to the six discovery/cart tools above and `place_food_order` is blocked in code; order placement and delivery stay simulated), real delivery tracking, real push notifications, multi-city, provider self-serve onboarding, native mobile apps. Without a configured live login (`SWIGGY_MCP_MODE=stub`, the default), Swiggy MCP usage is represented by the local Stub adapter + recorded tool activity with a `Stub` label. Simulated flows show a "Simulated" badge where they appear in a flow. Live mode's Swiggy restaurant/address IDs are read-only previews normalised into the adapter schemas; campus drops and single-meal carts continue to use seeded campus data and our deterministic engines, so bills, tiers and discounts are never taken from Swiggy.
 
 ## 6. Non-functional
 - Mobile-first (design at 390px width), works on desktop
