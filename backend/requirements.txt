@@ -8,4 +8,5 @@ pytest==8.3.4
 pytest-cov==6.0.0
 httpx==0.28.1
 # Official MCP Python SDK for live Swiggy MCP mode (PRD F16); optional for the stub demo
-mcp>=1.9.4,<2.0
+# Pinned to stay compatible with the FastAPI 0.115 / pydantic 2.10 pins above.
+mcp==1.9.4
