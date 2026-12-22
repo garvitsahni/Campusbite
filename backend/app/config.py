@@ -84,9 +84,15 @@ class Settings(BaseSettings):
         "budget_fit": 0.1,
     }
 
-    # --- Swiggy MCP adapter (Phase 12) ---
-    swiggy_mcp_mode: str = "stub"
+    # --- Swiggy MCP adapter (Phase 12; live client Phase 19 / PRD F16) ---
+    swiggy_mcp_mode: str = "stub"  # stub | live (default stub)
     swiggy_mcp_url: str = "https://mcp.swiggy.com/food"
+    swiggy_mcp_oauth_base_url: str = "https://mcp.swiggy.com"
+    swiggy_mcp_redirect_uri: str = "http://localhost"
+    swiggy_mcp_scope: str = "mcp:tools"
+    swiggy_mcp_token_file: str = ".swiggy_mcp_tokens.json"
+    swiggy_mcp_timeout_seconds: float = 20.0
+    swiggy_mcp_login_timeout_seconds: float = 180.0
     mcp_cart_cap_paise: int = 100000
     mcp_activity_limit: int = 50
     mcp_search_page_size: int = 5

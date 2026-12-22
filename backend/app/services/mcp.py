@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.errors import MCP_TOOL_NOT_FOUND, VALIDATION_ERROR, AppError
 from app.mcp.base import SUPPORTED_TOOLS, McpAdapter
-from app.mcp.factory import build_adapter
+from app.mcp.factory import build_adapter, describe_status
 from app.models import McpActivity, Student
 from app.schemas.mcp import (
     ApplyFoodCouponArgs,
@@ -28,6 +28,7 @@ from app.schemas.mcp import (
     GetFoodCartArgs,
     GetRestaurantMenuArgs,
     McpActivityOut,
+    McpStatusOut,
     McpToolCallOut,
     SearchRestaurantsArgs,
     TrackFoodOrderArgs,
@@ -108,6 +109,15 @@ def _summarize(tool_name: str, result: Any) -> str:
     return _trim(text)
 
 
+def _provenance(adapter: McpAdapter) -> tuple[str, bool]:
+    """Per-call source: falls back to Stub when live mode failed over."""
+    source = getattr(adapter, "last_source", getattr(adapter, "source", "stub"))
+    simulated = getattr(
+        adapter, "last_simulated", getattr(adapter, "simulated", True)
+    )
+    return str(source)[:10], bool(simulated)
+
+
 def _record_activity(
     db: Session,
     *,
@@ -118,13 +128,14 @@ def _record_activity(
     adapter: McpAdapter,
     now: datetime,
 ) -> McpActivity:
+    source, simulated = _provenance(adapter)
     row = McpActivity(
         tool_name=tool_name,
         arguments_json=json.dumps(arguments, default=str, ensure_ascii=False),
         result_summary=_trim(summary),
         duration_ms=duration_ms,
-        source=str(getattr(adapter, "source", "stub"))[:10],
-        simulated=bool(getattr(adapter, "simulated", True)),
+        source=source,
+        simulated=simulated,
         created_at=now,
     )
     db.add(row)
@@ -210,14 +221,20 @@ def call_tool(
     )
     db.commit()
     result_json = result.model_dump(mode="json")
+    source, simulated = _provenance(chosen)
     return McpToolCallOut(
         tool_name=tool_name,
         arguments=snapshot,
         result=result_json,
-        source=str(getattr(chosen, "source", "stub")),
-        simulated=bool(getattr(chosen, "simulated", True)),
+        source=source,
+        simulated=simulated,
         duration_ms=duration_ms,
     )
+
+
+def get_status(settings: Settings | None = None) -> McpStatusOut:
+    """Active Swiggy MCP mode for the UI badge and fallback notice."""
+    return describe_status(settings or get_settings())
 
 
 def list_activity(

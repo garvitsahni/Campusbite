@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_current_student, get_now
 from app.models import Student
-from app.schemas.mcp import McpActivityOut, McpToolCallOut
+from app.schemas.mcp import McpActivityOut, McpStatusOut, McpToolCallOut
 from app.services import mcp as mcp_service
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
@@ -34,3 +34,8 @@ def mcp_activity(
     db: Session = Depends(get_db),
 ) -> list[McpActivityOut]:
     return mcp_service.list_activity(db, limit)
+
+
+@router.get("/status", response_model=McpStatusOut)
+def mcp_status() -> McpStatusOut:
+    return mcp_service.get_status()

@@ -55,21 +55,30 @@ def test_interface_names_match_real_food_tools_and_has_no_order_placement():
     assert not hasattr(StubSwiggyMcpAdapter, "place_food_order")
 
 
-def test_factory_defaults_to_stub_and_rejects_unconfigured_live(db):
+def test_factory_defaults_to_stub_and_live_falls_back_without_login(db):
+    """PRD F16: live mode is real now; without a login it falls back to Stub.
+
+    Unknown modes still fail cleanly with MCP_UNAVAILABLE (503).
+    """
     from app.config import Settings
     from app.errors import AppError
+    from app.mcp.factory import FallbackMcpAdapter, reset_fallback_state
 
+    reset_fallback_state()
     student = _aarav(db)
     adapter = build_adapter(db, Settings(swiggy_mcp_mode="stub"), student, NOW)
     assert isinstance(adapter, StubSwiggyMcpAdapter)
 
+    live = build_adapter(db, Settings(swiggy_mcp_mode="live"), student, NOW)
+    assert isinstance(live, FallbackMcpAdapter)
+
     try:
-        build_adapter(db, Settings(swiggy_mcp_mode="live"), student, NOW)
+        build_adapter(db, Settings(swiggy_mcp_mode="weird"), student, NOW)
     except AppError as exc:
         assert exc.code == "MCP_UNAVAILABLE"
         assert exc.status_code == 503
     else:  # pragma: no cover
-        raise AssertionError("live mode without a live client must fail cleanly")
+        raise AssertionError("unknown mode must fail cleanly")
 
 
 def test_stub_get_addresses_pagination_resolution(db):

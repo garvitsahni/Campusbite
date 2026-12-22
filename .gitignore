@@ -17,6 +17,12 @@ dist/
 .env.*
 !.env.example
 
+# Swiggy MCP OAuth tokens (live mode, PRD F16) — never commit
+.swiggy_mcp_tokens.json
+.swiggy_mcp_tokens.json.tmp
+backend/.swiggy_mcp_tokens.json
+backend/.swiggy_mcp_tokens.json.tmp
+
 # Editors / OS
 .DS_Store
 Thumbs.db

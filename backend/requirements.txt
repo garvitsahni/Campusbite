@@ -7,3 +7,5 @@ tzdata==2024.2
 pytest==8.3.4
 pytest-cov==6.0.0
 httpx==0.28.1
+# Official MCP Python SDK for live Swiggy MCP mode (PRD F16); optional for the stub demo
+mcp>=1.9.4,<2.0

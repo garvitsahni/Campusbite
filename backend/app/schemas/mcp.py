@@ -163,6 +163,26 @@ class TrackFoodOrderArgs(BaseModel):
     orderId: int | None = Field(default=None, ge=1)
 
 
+class SearchMenuArgs(BaseModel):
+    """Live-only dish search (PRD F16); not part of the eight-tool stub interface."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, max_length=120)
+    addressId: int | None = Field(default=None, ge=1)
+    restaurantIdOfAddedItem: int | None = Field(default=None, ge=1)
+    vegFilter: Literal[0, 1] | None = None
+    offset: int = Field(default=0, ge=0)
+
+    @field_validator("query")
+    @classmethod
+    def _non_blank(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("query cannot be empty")
+        return trimmed
+
+
 # --- tool result schemas ------------------------------------------------------
 
 
@@ -395,3 +415,15 @@ class McpActivityOut(BaseModel):
     source: str
     simulated: bool
     created_at: datetime
+
+
+class McpStatusOut(BaseModel):
+    """Active Swiggy MCP mode for the UI badge and fallback notice (PRD F16)."""
+
+    mode: Literal["stub", "live"] = "stub"
+    active_source: Literal["stub", "live"] = "stub"
+    label: str = "Stub"
+    live_url: str | None = None
+    token_present: bool = False
+    fallback_active: bool = False
+    notice: str | None = None
