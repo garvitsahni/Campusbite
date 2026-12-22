@@ -19,7 +19,7 @@ Ops dashboard) are built and tested. See `docs/PHASES.md` for the phase log.
 - **Discover** — campus providers with Bayesian rating, review count, price range, diet tags and distance; filter by diet, max price and min protein.
 - **Virtual Mess** — build a multi-slot plan with per-slot kitchen selection, weekly schedule and 7/28-day terms; transparent pricing quote; skip/pause confirmations that state the exact wallet-credit consequence; calendar with scheduled/skipped/paused states.
 - **Cart & simulated ordering** — add meals from one campus kitchen to the cart (header cart badge), review the server-priced bill and delivery fee, place a simulated order, track it on **Your orders**, and mark it delivered (simulated) to unlock a verified review. Payment and delivery always show a `Simulated` badge.
-- **Campus Drops** — start a drop through the Swiggy Food MCP adapter Stub (search kitchens, pick a pickup point and window), share the link/QR, join with items (AI group assistant can suggest quantities from "4 of us, 2 veg, under 150 each"), watch the shared cart and tier progress, view the host bill/per-person split, track the simulated order and show a QR collection pass; an MCP activity drawer lists adapter calls. Drop lifecycle can be advanced by the host or from `/ops` (simulated).
+- **Campus Drops** — start a drop through the Swiggy Food MCP adapter (local Stub by default, or live Swiggy MCP when configured; search kitchens, pick a pickup point and window), share the link/QR, join with items (AI group assistant can suggest quantities from "4 of us, 2 veg, under 150 each"), watch the shared cart and tier progress, view the host bill/per-person split, track the simulated order and show a QR collection pass; an MCP activity drawer lists adapter calls with their live/stub source. Drop lifecycle can be advanced by the host or from `/ops` (simulated).
 - **Food Pulse** — write a review from a delivered order; eligibility is engine-decided, food-safety keywords are held for moderation and never published; provider pages show published reviews, Bayesian rating and a review summary (AI-assisted or rule-based).
 - **FitFuel** — filter by diet, calories, protein and price; rank by protein per rupee; natural-language search ("high protein veg under 120") with a deterministic fallback; every nutrition value carries its source label.
 - **Ops dashboard** — Recharts metrics (orders/day, utilization, skip rate, provider ratings, drop fill rate), labelled **Simulated** pilot metrics with formulas and counts (orders per drop, drop fill rate, delivery fee saved per student, repeat participation), moderation queue and simulated drop controls.
@@ -49,6 +49,39 @@ npm run lint
 ```
 
 Health check: `GET http://localhost:8000/api/health` -> `{"status":"ok"}`.
+MCP status: `GET http://localhost:8000/api/mcp/status` (drives the `Live: Swiggy MCP` / `Stub` badge).
+
+## Connect a Swiggy account (live MCP)
+
+CampusBite defaults to `SWIGGY_MCP_MODE=stub`, which runs fully offline from seeded campus data. Live mode is optional and puts the real Swiggy Food MCP server (`https://mcp.swiggy.com/food`) behind the same adapter.
+
+1. Install backend dependencies (including the official `mcp` Python SDK): `cd backend && pip install -r requirements.txt`.
+2. Sign in from `backend/`:
+
+   ```bash
+   python -m app.mcp.login          # OAuth 2.1 + PKCE with Dynamic Client Registration
+   python -m app.mcp.login --manual # if port 80 on http://localhost is busy: paste the redirect URL/code
+   python -m app.mcp.login --status # connected / expired; never prints tokens
+   python -m app.mcp.login --logout # revoke best-effort and delete the local token file
+   ```
+
+   The login flow opens Swiggy's phone + OTP consent screen in your browser. The registered redirect URI is `http://localhost` (override with `SWIGGY_MCP_REDIRECT_URI` if you registered a different one). Access and refresh tokens are written only to `backend/.swiggy_mcp_tokens.json` (override with `SWIGGY_MCP_TOKEN_FILE`), which is git-ignored; tokens are never logged or returned by an API. If you start the backend from another directory, set `SWIGGY_MCP_TOKEN_FILE` to the absolute path.
+3. Enable live mode in `backend/.env` (see `backend/.env.example`) and restart the backend:
+
+   ```env
+   SWIGGY_MCP_MODE=live
+   ```
+
+   Optional overrides: `SWIGGY_MCP_URL` (default `https://mcp.swiggy.com/food`), `SWIGGY_MCP_OAUTH_BASE_URL` (default `https://mcp.swiggy.com`), `SWIGGY_MCP_SCOPE` (default `mcp:tools`), `SWIGGY_MCP_TIMEOUT_SECONDS` (default `20`).
+
+What live mode does:
+- Calls only `get_addresses`, `search_restaurants`, `search_menu`, `get_restaurant_menu`, `update_food_cart` and `get_food_cart`. Live results are normalised into our existing schemas and integer paise.
+- `place_food_order` is permanently blocked in code (`MCP_ORDER_BLOCKED`, 403) and has no adapter method. Checkout, payments and delivery stay simulated with the `Simulated` badge.
+- `fetch_food_coupons`, `apply_food_coupon` and `track_food_order` are not on the live allowlist; they continue to be served by the local Stub and are labelled `Stub` in the MCP activity drawer.
+- Group-discount tiers, fee splits, bills, the Builders Club cap and coupons remain in our deterministic engines.
+- On any login/expiry/network/transport failure the affected call falls back to the local Stub, the UI shows a visible `Stub fallback` notice, and `GET /api/mcp/status` reports `active_source: "stub"`. The demo never crashes. A later successful live call clears the notice.
+
+The live-client tests mock all MCP traffic (`backend/tests/test_mcp_live.py`) and make no live network calls in CI.
 
 Reset the demo (database seed + browser local state) with one command from the repo root while the frontend is running:
 
